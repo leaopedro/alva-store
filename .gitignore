@@ -5,6 +5,7 @@ dist/
 coverage/
 playwright-report/
 test-results/
+.local-evidence/
 .env
 .env.*
 !.env.example

@@ -9,19 +9,20 @@ export const CatalogQuerySchema = z.object({
   ordem: z.enum(orders).catch('destaques').default('destaques'),
 }).strict();
 export const SlugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(160);
-export const MoneySchema = z.object({ currency: z.literal('BRL'), minor: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER) }).strict();
-export const ImageSchema = z.object({ url: z.string().max(2048), alt: z.string().max(500), width: z.number().int().positive(), height: z.number().int().positive() }).strict();
+// Responses strip unknown additive fields so existing v1 clients survive backend-first rollout.
+export const MoneySchema = z.object({ currency: z.literal('BRL'), minor: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER) });
+export const ImageSchema = z.object({ url: z.string().max(2048), alt: z.string().max(500), width: z.number().int().positive(), height: z.number().int().positive() });
 export const ProductSchema = z.object({
   id: z.string().min(1).max(160), slug: SlugSchema, name: z.string().min(1).max(500),
   category: z.enum(['beachwear', 'moda', 'pratas', 'acessorios']), description: z.string().max(10000),
   images: z.array(ImageSchema).max(20),
-  variants: z.array(z.object({ id: z.string().min(1).max(160), sku: z.string().min(1).max(160), options: z.array(z.object({ name: z.string().max(100), value: z.string().max(100) }).strict()).max(10), price: MoneySchema, availability: z.enum(['available', 'unavailable']) }).strict()).min(1).max(500),
-  decorativeSwatches: z.array(z.object({ label: z.string().max(100), color: z.string().regex(/^#[a-fA-F0-9]{6}$/) }).strict()).max(20),
-  tags: z.array(z.string().max(100)).max(20), characteristics: z.array(z.object({ label: z.string().max(100), value: z.string().max(1000) }).strict()).max(50),
-}).strict();
-export const CatalogResponseSchema = z.object({ products: z.array(ProductSchema).max(500), total: z.number().int().nonnegative(), nextCursor: z.string().max(500).nullable() }).strict();
-export const ErrorResponseSchema = z.object({ error: z.object({ code: z.enum(['unavailable', 'not_found', 'invalid_request', 'unauthorized', 'forbidden', 'too_large', 'timeout']), message: z.string().max(300), reference: z.string().uuid() }).strict() }).strict();
-export const HealthResponseSchema = z.object({ status: z.literal('ok'), contractVersion: z.literal(CONTRACT_VERSION) }).strict();
+  variants: z.array(z.object({ id: z.string().min(1).max(160), sku: z.string().min(1).max(160), options: z.array(z.object({ name: z.string().max(100), value: z.string().max(100) })).max(10), price: MoneySchema, availability: z.enum(['available', 'unavailable']) })).min(1).max(500),
+  decorativeSwatches: z.array(z.object({ label: z.string().max(100), color: z.string().regex(/^#[a-fA-F0-9]{6}$/) })).max(20),
+  tags: z.array(z.string().max(100)).max(20), characteristics: z.array(z.object({ label: z.string().max(100), value: z.string().max(1000) })).max(50),
+});
+export const CatalogResponseSchema = z.object({ products: z.array(ProductSchema).max(500), total: z.number().int().nonnegative(), nextCursor: z.string().max(500).nullable() });
+export const ErrorResponseSchema = z.object({ error: z.object({ code: z.enum(['unavailable', 'not_found', 'invalid_request', 'unauthorized', 'forbidden', 'too_large', 'timeout']), message: z.string().max(300), reference: z.string().uuid() }) });
+export const HealthResponseSchema = z.object({ status: z.literal('ok'), contractVersion: z.literal(CONTRACT_VERSION) });
 export const ContextSchema = z.string().uuid();
 export const CreateCartSchema = z.object({ variantId: z.string().min(1).max(160), quantity: z.number().int().min(1).max(999), context: ContextSchema }).strict();
 export const AddCartLineSchema = CreateCartSchema.extend({ reviewToken: z.string().min(1).max(2048) });

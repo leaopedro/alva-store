@@ -1,6 +1,6 @@
 # ALVA — desenho técnico de baixo nível
 
-**Status: execução local autorizada por D13 em 2026-12-10; desenho aceito sujeito às qualificações explícitas.** A [especificação funcional](../ALVA_Especificacao_UI_UX_Funcional.md) mantém os comportamentos e IDs de aceitação. O [contexto](planning-context.md) concentra decisões aceitas, evidências e pendências; este documento escolhe somente a forma técnica proposta. O repositório é greenfield: nenhum comando, configuração, teste ou execução está comprovado.
+**Status: execução local autorizada por D13 em 2026-12-10; desenho aceito sujeito às qualificações explícitas.** A [especificação funcional](../ALVA_Especificacao_UI_UX_Funcional.md) mantém os comportamentos e IDs de aceitação. O [contexto](planning-context.md) concentra decisões aceitas, evidências e pendências; este documento escolhe somente a forma técnica proposta. As declarações abaixo de ausência de código/comandos/testes descrevem a elaboração do desenho. A execução atual fica no [estado de execução](execution-state.md), os controles em [verificação](verification.md) e os vínculos concretos no [registro de configuração](configuration.md); nenhuma observação local comprova configuração hospedada.
 
 ## 1. Base aceita e escolhas abertas
 

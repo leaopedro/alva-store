@@ -4,7 +4,7 @@ Status: local implementation activated by D13 on 2026-12-10; task evidence and b
 
 ## 1. Delivery boundary and current readiness
 
-Deliver the custom ALVA shopping experience with managed commerce, hosted checkout and supported Bling integration. Use Next.js App Router + React + TypeScript on Vercel and a Fastify/Node.js TypeScript API on Railway under D10. Prioritize low maintenance and the revised R$350/month recurring target D07. The project currently has design references, not runnable software. No repository-owned build, test or deployment commands exist yet. All application paths and controls below are intended deliverables, not observed implementations.
+Deliver the custom ALVA shopping experience with managed commerce, hosted checkout and supported Bling integration. Use Next.js App Router + React + TypeScript on Vercel and a Fastify/Node.js TypeScript API on Railway under D10. Prioritize low maintenance and the revised R$350/month recurring target D07. At planning time the project had design references and no runnable software or repository-owned controls. Current implementation and accepted evidence live in [execution state](execution-state.md), with actual commands in [verification](verification.md). Task descriptions remain acceptance requirements, not assertions of observed implementation.
 
 There are four reviewable parts: **frontend/navigation**, **commerce/checkout and privacy**, **ERP/shared stock operations**, and **delivery/cost/evidence**. Independent review must challenge all four from architecture, failure/QA, security and operations perspectives.
 

@@ -1,6 +1,8 @@
 # T00 — local toolchain qualification
 
-Observed 2026-12-10 on macOS arm64. This is a bounded local qualification report, not phase acceptance or hosting/account proof. D10's Next.js/Vercel plus Fastify/Railway direction is preserved. PR not consulted.
+Observed 2026-12-10 on macOS arm64; local runtime refreshed 2026-12-11. This is a bounded local qualification report, not phase acceptance or hosting/account proof. D10's Next.js/Vercel plus Fastify/Railway direction is preserved. PR not consulted.
+
+The historical socket/browser restrictions below cleared in the resumed session. The installed Node 24.23.0 ran the repository's two-service production preview and Chromium 160.0.8195.19. `pnpm verify` completed lint, type checks, 11 Vitest cases, boundary assertions, production builds and one browser flow. `/health` and `/ready` returned 200 over loopback IPv4 and IPv6; runner SIGTERM exited 0 and both ports closed. Independent review identified foundation repairs before acceptance; the execution state owns their disposition and the phase gate. These local observations do not establish hosting eligibility, deployed versions, latency or cost.
 
 ## Qualified baseline for T01
 
