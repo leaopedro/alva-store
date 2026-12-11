@@ -1,0 +1,30 @@
+{
+  "name": "alva",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.28.7",
+  "engines": {
+    "node": ">=24.23.0 <25",
+    "pnpm": "11.28.7"
+  },
+  "scripts": {
+    "dev": "node scripts/local-runtime.mjs dev",
+    "preview": "node scripts/local-runtime.mjs preview",
+    "lint": "eslint .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "build": "pnpm --filter @alva/contracts build && pnpm --filter @alva/api build && pnpm --filter @alva/web build",
+    "test:e2e": "playwright test",
+    "check:boundaries": "node scripts/check-boundaries.mjs",
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm check:boundaries && pnpm build && pnpm test:e2e"
+  },
+  "devDependencies": {
+    "@next/eslint-plugin-next": "16.5.1",
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.10.1",
+    "eslint": "10.16.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}

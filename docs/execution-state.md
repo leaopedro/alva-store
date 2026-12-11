@@ -1,0 +1,44 @@
+# ALVA execution state
+
+Activated 2026-12-10 by the user's explicit handoff execution instruction (D13). Local-only delivery; PR not consulted. Source requirements remain in the functional specification, architecture and implementation plan. This is a scheduling record, not a verification journal.
+
+Initial reconciliation: no application sources, Git repository, AGENTS.md, existing checks or execution evidence. Original source documents/assets preserved. Host concurrency: four including root/nested workers; reserve reviewer capacity. Root owns scheduling, shared document integration and final truthfulness. Workers own only their assigned paths; reviewer stages quiesce writers.
+
+| Task | Status | Real prerequisites / blocker | Responsible agent | Existing evidence |
+| --- | --- | --- | --- | --- |
+| T00 | blocked | Version/build/lint/injection/JWE qualification implemented; actual Next IPv4 and Fastify IPv6 start fail sandbox listen EPERM. Runtime/browser proof needed; final account region/latency proof remains at consuming gates | t00_qualification (terminal); root integration | [Qualification](toolchain-qualification.md) |
+| T01 | implemented | Workspace, two services, strict contracts, facade, documented scripts/config and tests present. Root `pnpm verify` on Node 24.23: lint/typecheck/unit/boundary/build pass; runtime/browser bind blocked | root (worker usage-limit interrupted) | Current output 11 Vitest tests passed; Playwright EPERM for `::4100`; Git init EPERM |
+| T02 | implemented | Fixture-only catalog scenarios and fail-closed modes covered by contract tests. No checkout/newsletter effects | root (worker usage-limit interrupted) | 10 Vitest tests pass; live/provider claims explicitly absent |
+| T03 | blocked | Fresh code review found no supported implementation defect after the first repair; a second security/ops review found dropped Retry-After. Root repaired it; fresh reviewer confirmed correct bounded propagation with no defect. Fresh verify-work again returned BLOCKED: no Git HEAD/adopted identity; browser/server preview fails socket `EPERM`; no inspected browser or proven no-provider-effects runtime evidence (reconfirmed 2026-12-11 by another `git init` and `pnpm preview`) | verify-work reviewer terminal | [Independent verdict details](#verification-attempt-t03-2026-12-11); latest `pnpm verify` partial pass |
+| T10 | pending | T03 PASS; inspect PDF/assets before visual work; O10 font/media limits stay explicit | frontend | None |
+| T11 | pending | T03 PASS, T10/shared UI and published catalog interfaces; no invented real volume | frontend | None |
+| T12 | pending | T03 PASS, T10/T11 interfaces; CA-INFO-01 visibility interpretation needs owner answer before conflicting design acceptance | frontend | None |
+| T13 | pending | T10–T12 evidence, visual/keyboard/hostile-content checks, independent code review then verify-work | independent verification | None |
+| T20 | pending | T13 PASS; shared product/cards interfaces | frontend | None |
+| T21 | pending | T13 PASS; cart wire schemas, API/facade ownership established; fixture scope only until T31 | API/commerce | None |
+| T22 | pending | T21 canonical boundary and browser coordinator; provider recovery remains T31 live gap | QA/failure handling | None |
+| T23 | pending | T20–T22 evidence, distinct buyers/tabs/cookies; QA and security review then verify-work | independent verification | None |
+| T30 | blocked | Documentation refresh implemented; actual O04 account eligibility/access/domain and isolated procedure authorization, O11 usage/roles/cost envelope still missing | t30_research (terminal); Pedro/provider inputs | [Partial qualification and concrete request](provider-qualification.md) |
+| T31 | blocked | Integrated: T23 PASS, completed consuming T30 qualifications, O04, representative O07 products and approved isolated method. Bounded experiments can precede storefront after account qualification | API/commerce | None; Pedro supplies account scope/access |
+| T32 | blocked | Integrated T31, authorized hosted/payment test environment and relevant commercial policy O09; D11 hosted S09 chosen | provider/commerce | None; Pedro approves bounded procedure |
+| T33 | blocked | T31–T32 live evidence, QA/security review then verify-work | independent verification | None |
+| T40 | blocked | T30 account qualification, approved isolated connector setup, representative O07 SKUs/units (D12); no dependence on final O09 policy for investigation | provider/ERP | None; owner supplies samples and configuration authorization |
+| T41 | blocked | T40 mapping, isolated lifecycle procedure/cleanup approval, physical-sale test workflow; observations precede final O09 approval | provider/ERP + QA | None; owner approves procedure |
+| T42 | blocked | Qualified connector, O06 logistics, O10 operator/substitute/contact and O05 physical workflow; unrelated fonts do not block qualification | operations | None; ALVA owner supplies facts |
+| T43 | blocked | Relevant T33 live purchase PASS, T40–T42 reconciled evidence, O05/O06/O09 and relevant O07/O10 inputs; independent review then verify-work | independent verification | None |
+| T50 | pending | Approved content preparation may start early; real completion needs O06–O10 content/licenses, retained newsletter provider and native ingress proof | content/frontend | None; no launch content supplied |
+| T51 | blocked | Applicable prior PASS results, complete candidate, O11 browsers/targets/usage/thresholds and complete cost | QA/operations | None |
+| T52 | blocked | Concrete release candidate, account access and bounded host/control/rollback authorization, O10 operator/substitute, O11 incident policy and ingress inventory | security/operations | None |
+| T53 | blocked | T51–T52, preceding applicable PASS, all real owner/provider inputs and confirmed complete cost; independent review then verify-work | independent verification | None |
+
+Next actions: consume the T03 verify-work terminal verdict; maintain browser/runtime and absent-Git blockers. If blocked, move to independent environment for local socket/browser evidence and Git identity. T10 remains dependency-blocked until T03 PASS. No phase is verified yet. Runtime errors are documented, not passed. T53 prepares release; publishing remains separately authorized.
+
+
+## Verification attempt T03 (2026-12-11)
+
+Cold independent code review after the facade repair: no supported implementation defect; review could not inspect a Git diff and did not run checks. A separate fresh Verification Reviewer returned `BLOCKED` for T03 Phase 0. Required identity could not be observed because `.git` does not exist and `git init` is denied (`Operation not permitted`); packet had no adopted `attempt_identity`. Playwright preview also fails API listen on `:::4100` (`EPERM`), so successful two-service production preview, browser inspection and fixture no-provider-effects proof remain absent. This is a recorded BLOCKED verdict, never a PASS. Author checks currently pass lint, typecheck, 10 Vitest tests, boundary check and production builds.
+
+Next action: run the same tree in a repository-capable environment with Git initialization/HEAD observation and loopback sockets/browser available; then capture new bound controls, fresh code review and verify-work. T10 remains blocked on T03 PASS.
+
+
+T03 verification retry after Retry-After repair (2026-12-11): fresh code review confirmed the repair and found no concrete defect; a separate fresh Verification Reviewer again returned BLOCKED because no `.git`/HEAD/adopted identity exists. Runtime preview continues to fail socket bind EPERM. No defect or phase PASS is claimed.

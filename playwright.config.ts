@@ -1,0 +1,2 @@
+import { defineConfig } from '@playwright/test';
+export default defineConfig({ testDir: './apps/web/e2e', fullyParallel: false, workers: 1, timeout: 30000, reporter: 'list', use: { baseURL: 'http://127.0.0.1:3100', trace: 'off', screenshot: 'only-on-failure' }, webServer: { command: 'pnpm preview', url: 'http://127.0.0.1:3100', reuseExistingServer: false, timeout: 60000 }, projects: [{ name: 'chromium', use: { browserName: 'chromium' } }] });

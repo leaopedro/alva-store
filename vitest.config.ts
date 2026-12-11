@@ -1,0 +1,2 @@
+import { defineConfig } from 'vitest/config';
+export default defineConfig({ test: { include: ['apps/*/test/**/*.test.ts', 'packages/*/test/**/*.test.ts'], environment: 'node', testTimeout: 10000 }, resolve: { alias: { '@alva/contracts': new URL('./packages/contracts/src/index.ts', import.meta.url).pathname, 'server-only': new URL('./scripts/server-only-test-stub.mjs', import.meta.url).pathname } } });

@@ -1,0 +1,3 @@
+import tseslint from 'typescript-eslint';
+import next from '@next/eslint-plugin-next';
+export default tseslint.config({ ignores: ['**/node_modules/**', '**/.next/**', '**/dist/**', '**/next-env.d.ts', '**/test-results/**', '**/playwright-report/**'] }, ...tseslint.configs.recommended, { files: ['**/*.{js,mjs,ts,tsx}'], languageOptions: { globals: { process: 'readonly', console: 'readonly', URL: 'readonly', fetch: 'readonly', Headers: 'readonly', Request: 'readonly', Response: 'readonly', AbortSignal: 'readonly', Buffer: 'readonly', setTimeout: 'readonly', clearTimeout: 'readonly' } } }, { files: ['apps/web/**/*.{ts,tsx}'], plugins: { '@next/next': next }, rules: { ...next.configs.recommended.rules, '@next/next/no-html-link-for-pages': 'off' } });

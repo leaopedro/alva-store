@@ -1,0 +1,68 @@
+# Plan Review Log
+
+Scope: [implementation plan](implementation-plan.md), read with [architecture](architecture.md), [planning context](planning-context.md), and the original functional specification. This is planning review only; no application or integration behavior is being certified.
+
+The user explicitly requested adversarial reviewers for each part and that findings be addressed. Every review packet must cover frontend/navigation, commerce/checkout and privacy, ERP/shared stock operations, and delivery/cost/evidence from its assigned perspective. Initial lenses: technical architecture and QA/failure handling; follow-up lenses: security and DevOps/operations. Refresh affected lenses after material corrections. Open user/vendor decisions are not defects to resolve by guessing.
+
+| Iteration | Date | Specialists Used | Changes Made | Critical | High | Medium | Low |
+| --------- | ---- | ---------------- | ------------ | -------- | ---- | ------ | --- |
+| 1 | 2026-12-10 | Technical Architect; QA Strategist | Added cross-tab/first-cart/displaced-response proof, distinct-buyer isolation checks, and task-specific prerequisites that break the reservation-policy qualification loop. | 0 | 0 | 3 | 0 |
+| 2 | 2026-12-10 | Security Reviewer; DevOps / Infrastructure Reviewer | Added hostile catalog rendering/media/color checks, confidential authenticated cart cookies, usage-bound cost controls and rollback-persistent checkout-stop/configuration recovery proof. | 0 | 0 | 4 | 0 |
+| 3 | 2026-12-10 | Fresh combined Architecture + QA challenger; fresh combined Security + Operations challenger | Rechecked all four parts and all seven repaired findings. Both returned NO_FINDINGS; coordinator recorded draft-level closure without changing behavior/design. | 0 | 0 | 0 | 0 |
+| 4 | 2026-12-10 | Fresh combined Architecture + QA; fresh combined Security + DevOps | Rechecked all four parts after D10/D07. Added native public-ingress throttling qualification/raw-HTTP proof; author synchronized architecture §6.3 and corrected the old budget remainder. Both author repairs independently closed in pass 5. | 0 | 0 | 1 | 1 |
+| 5 | 2026-12-10 | Fresh combined Architecture + QA; fresh combined Security + DevOps | Rechecked all four parts, the two iteration-4 repairs and all seven earlier repairs. Both returned NO_FINDINGS; conditional draft review complete. | 0 | 0 | 0 | 0 |
+
+## Resolved Findings
+
+- [Iter 1] **QA1-01:** T23/T31 now require interleaved tests with distinct browser contexts and carts against the same runtime, including private errors and warmed caches; same-browser tabs are not treated as buyer-isolation evidence.
+- [Iter 1] **TA1-02 / QA1-02 (deduplicated):** Provider/connector qualification can inform the final O09 reservation policy. Isolated test authorization/configuration is distinct from commercial acceptance; O02 and individual O06/O07/O10 inputs gate only their consuming tasks.
+- [Iter 1, author repair] **TA1-01:** Architecture §§5-7 now propose Web Locks across same-origin tabs, a fresh-read `addOne`, line identity/editability, context/generation guards and persisted nonsensitive unresolved-intent markers. The private API includes adding a variant to an existing cart. Intended effect or explicit conflict/review remains the contract; no global lock/exactly-once promise was added. Browser support, implementation and provider recovery evidence remain future prerequisites. The draft repair was closed in pass 3 and reconfirmed against the new hosts in pass 5.
+- [Iter 2, author repair] **SEC2-01:** Plan hostile fixtures and architecture rendering rules now cover escaped text, validated media/color inputs and any remote-fetch redirects; rich HTML/proxy features are not added.
+- [Iter 2, author repair] **SEC2-02:** Cart capability/context/expiry now require a standard authenticated confidential cookie envelope, environment/store binding and safe negative/tamper cases. Readable review tokens do not contain native cart credentials.
+- [Iter 2, author repair] **OPS2-01:** Context and plan require owner-supplied/accepted order/traffic assumptions, complete costs, quota/excess behavior, supported usage controls and accountable thresholds. Unknown amounts remain owner inputs.
+- [Iter 2, author repair] **OPS2-02:** Plan and architecture now require a redacted configuration baseline/restoration procedure and a server/edge checkout-stop control that survives app rollback while preserving existing native purchases and approved status access. Actual-host proof remains a future release prerequisite.
+
+- [Iter 4, author repair] **SECOPS4-01:** Architecture §6.3 now selects proportionate native Vercel WAF abuse controls before avoidable remote work; T30/T31/T50/T51 bind costs, regional scope, raw HTTP, aliases, safe non-JSON edge errors and legitimate recovery. O11 production thresholds/impacts remain owner inputs; no database or new limiter service. Closed at draft level by both fresh pass-5 challengers; account/runtime proof remains required.
+- [Iter 4, author repair] **AQA4-01 / SECOPS4-02 (deduplicated):** Context §4.5 now leaves R$211 after the conditional R$139 subtotal under D07. The separate R$289 hosting-inclusive sensitivity correctly leaves R$61 before extras. Closed at draft level by both fresh pass-5 challengers; complete real cost fit remains unproved.
+
+## Open Review Items
+
+- O01-O03 choices are resolved by D10-D12: Vercel + Railway, hosted S09, ordinary variants/fixed sets. D07 now targets R$350/month. O04 provider confirmation and operating inputs O05-O11 remain explicit prerequisites, not completed integration evidence.
+- Iteration 3 closed actionable draft findings for the earlier single-host proposal. The new two-host D10 design materially changes transport, authentication, caching, costs, deployment compatibility and rollback protection. Iteration 4 reviewed all four parts, found one medium abuse-control gap and one low arithmetic defect, and the author applied both repairs. Iteration 5 independently closed both repairs and reconfirmed the earlier seven with NO_FINDINGS from both combined challengers. Current conditional draft review is complete; runtime/provider proof and owner prerequisites remain open.
+
+## Coverage and residual limits
+
+| Plan part | Architecture lens | QA/failure lens | Security lens | Operations lens |
+| --- | --- | --- | --- | --- |
+| Frontend/navigation | Pass 1/3 + revision 4/5 | Pass 1/3 + revision 4/5 | Pass 2/3 + revision 4/5 | Pass 2/3 + revision 4/5 |
+| Commerce/checkout/privacy | Pass 1/3 + revision 4/5 | Pass 1/3 + revision 4/5 | Pass 2/3 + revision 4/5 | Pass 2/3 + revision 4/5 |
+| ERP/shared stock | Pass 1/3 + revision 4/5 | Pass 1/3 + revision 4/5 | Pass 2/3 + revision 4/5 | Pass 2/3 + revision 4/5 |
+| Delivery/cost/evidence | Pass 1/3 + revision 4/5 | Pass 1/3 + revision 4/5 | Pass 2/3 + revision 4/5 | Pass 2/3 + revision 4/5 |
+
+Both pass-1 specialists reached terminal status. Parent and coordinator metadata observations found only the authorized plan changed; supplied assets/specification, architecture and context were unchanged during the read-only specialist stage. No application checks ran.
+
+Both pass-2 specialists reached terminal status and explicitly covered all four parts. Their read-only stage left metadata unchanged; the coordinator then edited only the plan. Parent subsequently synchronized the architecture/context and this log. Through iteration 3: seven medium findings, zero critical/high/low. These are draft-document repairs, not implemented security or operational proof.
+
+Both fresh pass-3 combined challengers reached terminal NO_FINDINGS results. They explicitly closed all seven repaired draft findings and covered all four parts. Full file metadata/content snapshots were unchanged during their read-only work; the coordinator subsequently changed only the plan's review dispositions. No further focused pass was warranted. Six independent specialist reviews were completed across three coordinator rounds.
+
+### Final finding disposition
+
+| Finding | Draft disposition | Evidence still required during execution |
+| --- | --- | --- |
+| TA1-01 | Closed by recheck 3; reconfirmed 5 | Cross-tab first creation/quantity/context, crash/reload and provider reconciliation. |
+| QA1-01 | Closed by recheck 3; reconfirmed 5 | Distinct-buyer runtime/cache/isolation checks. |
+| TA1-02 / QA1-02 | Closed by recheck 3; reconfirmed 5 | Actual prerequisites and policy approval still apply; no remaining sequencing loop. |
+| SEC2-01 | Closed by recheck 3; reconfirmed 5 | Hostile content and actual provider media/rendering tests. |
+| SEC2-02 | Closed by recheck 3; reconfirmed 5 | Library/runtime compatibility, tamper rejection and capability isolation. |
+| OPS2-01 | Closed by recheck 3; reconfirmed 5 | Owner-accepted usage assumptions, thresholds and complete provider costs. |
+| OPS2-02 | Closed by recheck 3; reconfirmed 5 | Actual-host stop/rollback/ingress/configuration restoration and existing-purchase recovery. |
+| SECOPS4-01 | Closed by recheck 5 | Native WAF eligibility/cost/thresholds/aliases, raw HTTP rejection before remote work, non-JSON edge errors, legitimate recovery and stop precedence. |
+| AQA4-01 / SECOPS4-02 | Closed by recheck 5 | Corrected arithmetic needs no runtime proof; actual invoices and complete cost fit remain open. |
+
+Reviewers are instructed to remain read-only except for the coordinator's named plan edits. This is an instruction boundary with observed filesystem checks, not an OS-enforced read-only sandbox. The directory is not a Git repository; reviewers must disclose this identity limitation and cannot claim a Git/CI-bound completion verdict. Current status: reviewed conditional draft, not implementation-ready STABLE; unanswered owner choices and unperformed provider proof remain explicit.
+
+## Vercel + Railway revision
+
+The user explicitly replaced the Astro/Cloudflare proposal with Vercel + Railway and accepted a R$350/month planning target. Fresh independent review covered all four plan parts through combined architecture/QA and security/operations lenses. This is a consequential boundary change because private cart capabilities cross two deployment systems and rollback can restore historical secrets/settings. Iteration 4 completed with one medium and one deduplicated low finding; author synchronization and fresh review are complete. Iteration 5 returned NO_FINDINGS through all four lenses and closed both draft repairs. Both specialists reached terminal status. Their read-only stage left all 16 files unchanged by path/mode/size/mtime/SHA-256; coordinator then changed only the plan, independently confirmed by the parent. No implementation evidence exists.
+
+Both pass-5 specialists reached terminal NO_FINDINGS before consolidation. Their snapshots matched all 16 files by path/mode/size/mtime/SHA-256 and matched the parent baseline; the coordinator then changed only plan dispositions, independently confirmed by the parent. Across five rounds, ten independent specialist reviews completed: eight medium and one low supported finding in total, zero critical/high; all nine are closed at draft level. No actionable technical draft finding remains. The R$350 target, two-host stack, hosted S09 and ordinary product model are recorded. The broad incident pause remains proposed and unanswered; O04 and applicable O05–O11 prerequisites, full cost fit and all real runtime/provider/stock/payment/visual evidence remain open. Status remains conditionally reviewed planning draft (STABILIZING), not implementation or release acceptance.

@@ -1,0 +1,1 @@
+:root { color-scheme: light; --background-page:#FCF8F0; --text-primary:#47392D; --brand-ocean:#397D7D; } * { box-sizing:border-box; } body { margin:0; background:var(--background-page); color:var(--text-primary); font:16px/1.6 Arial,Helvetica,sans-serif; } :focus-visible { outline:2px solid var(--brand-ocean); outline-offset:3px; }
