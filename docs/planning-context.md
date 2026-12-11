@@ -2,6 +2,8 @@
 
 Status: implementation activated on 2026-12-10. The user explicitly instructed: “Read /Users/pedro/Projects/alva/HANDOFF-orchestrator-prompt.md and execute it as ALVA’s implementation orchestrator. Follow its authority, sequencing, delegation and verification rules.” This transitions D09's historical planning-only scope to authorized local, reversible implementation, dependency installation, repository setup and verification. Account creation, subscriptions, provider-side changes, charges/refunds, external messages and public deployment retain separate authorization boundaries. See [execution state](execution-state.md).
 
+The same explicit instruction was renewed on 2026-12-11. Existing D13 authorization persists; no later provider, spending, transaction, external-message or publication authorization was supplied. Phase 0's local preparation acceptance and continuing fixture implementation are recorded in execution state. O04–O11 remain unanswered except for the earlier resolved choices already indexed here.
+
 ## 1. Authority and scope
 
 The functional authority is [ALVA_Especificacao_UI_UX_Funcional.md](../ALVA_Especificacao_UI_UX_Funcional.md), including its existing `CA-*`, `E2E-*`, and S01-S14 identifiers. The `(1)` copy is identical and is not a second authority. Later explicit user decisions below supersede conflicting suggestions in that specification. Proposed choices remain proposed until answered.

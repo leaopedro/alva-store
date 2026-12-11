@@ -8,13 +8,13 @@ Resumed 2026-12-11 under the user's renewed explicit handoff execution instructi
 
 | Task | Status | Real prerequisites / blocker | Responsible agent | Existing evidence |
 | --- | --- | --- | --- | --- |
-| T00 | implemented | Local version/build/runtime qualification collected; final account region/latency and plan proof remains at consuming gates | foundation_runtime (terminal); root integration | [Qualification](toolchain-qualification.md); actual production preview observed 2026-12-11 |
-| T01 | implemented | Workspace, two services, contracts, facade, scripts and local configuration seed present; bootstrap/watch/additive-compatibility/store-path repairs await fresh independent review | foundation_repairs (terminal); root integration | 15 focused Vitest cases; fresh missing-dist dev bootstrap, contract hot-update and closed-port shutdown observed |
-| T02 | implemented | Fixture-only catalog scenarios, fail-closed modes and initial redacted configuration baseline implemented; no checkout/newsletter effects | foundation_repairs (terminal); root integration | [Configuration](configuration.md); native controls and actual disabled-effect preview checks; no live claim |
-| T03 | running | Runtime and Git blockers cleared; fresh independent code review completed after repairs; separate verify-work next | root; independent verification next | [Historical verdict details](#verification-attempt-t03-2026-12-11); current preview screenshots in ignored .local-evidence/foundation/{390,1440}.png |
-| T10 | pending | T03 PASS; inspect PDF/assets before visual work; O10 font/media limits stay explicit | frontend | None |
-| T11 | pending | T03 PASS, T10/shared UI and published catalog interfaces; no invented real volume | frontend | None |
-| T12 | pending | T03 PASS, T10/T11 interfaces; CA-INFO-01 visibility interpretation needs owner answer before conflicting design acceptance | frontend | None |
+| T00 | verified | Local qualification accepted with Phase 0; account region/latency and plan proof remains at consuming gates | foundation_runtime (terminal); independent verification | [Qualification](toolchain-qualification.md); Phase 0 result below |
+| T01 | verified | Workspace, controls, facade/contracts and configuration seed accepted for local foundation | foundation_repairs (terminal); independent verification | 15 Vitest cases; fresh missing-dist bootstrap, hot-update and closed-port shutdown; Phase 0 result below |
+| T02 | verified | Explicit fixture isolation and initial redacted configuration seed accepted; no live claim | foundation_repairs (terminal); independent verification | [Configuration](configuration.md); disabled-effect preview checks; Phase 0 result below |
+| T03 | verified | Fresh independent code review, then verify-work PASS on all four local preparation claims | verify_phase0 (terminal) | Accepted clean b04ed8abf5b2cbd228386f09e1661a64de34d7f9; .local-evidence/foundation/{390,1440}.png |
+| T10 | running | T03 PASS; PDF/assets inspected; provisional fixture assets/system fallback do not close O10 final visual approval | browse_implementation | No acceptance yet |
+| T11 | pending | T03 PASS, T10/shared UI and established catalog interfaces; no invented real volume | browse_implementation after T10 interface | None |
+| T12 | pending | T03 PASS, T10/T11 interfaces; CA-INFO-01 source visibility remains binding absent owner amendment | browse_implementation after shared interfaces | None |
 | T13 | pending | T10–T12 evidence, visual/keyboard/hostile-content checks, independent code review then verify-work | independent verification | None |
 | T20 | pending | T13 PASS; shared product/cards interfaces | frontend | None |
 | T21 | pending | T13 PASS; cart wire schemas, API/facade ownership established; fixture scope only until T31 | API/commerce | None |
@@ -33,7 +33,13 @@ Resumed 2026-12-11 under the user's renewed explicit handoff execution instructi
 | T52 | blocked | Concrete release candidate, account access and bounded host/control/rollback authorization, O10 operator/substitute, O11 incident policy and ingress inventory | security/operations | None |
 | T53 | blocked | T51–T52, preceding applicable PASS, all real owner/provider inputs and confirmed complete cost; independent review then verify-work | independent verification | None |
 
-Next actions: finish T03 controls, fresh independent code review, then verify-work. T10 remains dependency-blocked until T03 PASS. No phase is verified yet. Owner questions for fixture font/media use, CA-INFO-01 and O04 account status are pending; no unanswered decision is treated as approval. T53 prepares release; publishing remains separately authorized.
+Next actions: implement the T10–T12 fixture browsing slice sequentially under one frontend writer, then independent review and T13 verification. Owner questions for final fixture visual/fallback approval, CA-INFO-01 interpretation, O04 account status and O11 incident policy remain pending; none is treated as an answer. Local reversible preparation remains authorized by D13; final visual acceptance stays subject to O10. T53 prepares release; publishing remains separately authorized.
+
+## Accepted Phase 0 — 2026-12-11
+
+`verify-work` returned PASS / `pass-stop`, one fresh reviewer launch, on clean `b04ed8abf5b2cbd228386f09e1661a64de34d7f9`. Root reobserved identical clean identity before routing. F0-T00, F0-T01, F0-T02 and F0-T03 were each proved; no defects or material gaps within the named local preparation scope. Separate code review preceded acceptance. PR not consulted; author evidence is not merge approval. Reviewers were instruction-bound read-only, not OS-sandboxed.
+
+Observed controls: frozen installation, lint, typecheck, 15 unit/contract cases, boundary assertions, production builds and one actual two-service Chromium flow passed. Fresh missing-dist dev startup, contract hot-update and bounded shutdown were observed. Root and independent reviewer inspected 390×900 and 1440×900 preparation pixels. Fixture checkout/newsletter return private nonredirecting 503; source has no provider client. Hosting/account eligibility, deployed versions, region/latency, production browser policy, payments/stock, complete cost and release readiness are not established by this PASS.
 
 
 ## Verification attempt T03 (2026-12-11)

@@ -2,6 +2,8 @@
 
 Inspected by the orchestrator on 2026-12-10 before visual implementation. Source files remain unchanged. The published prototype has not been inspected in this execution; planning's failed access remains historical.
 
+Re-inspected by the resumed orchestrator on 2026-12-11 before T10 dispatch: the complete PDF was rendered with available macOS `sips` (Poppler was unavailable) to `/private/tmp/alva-layout-reference.png` and visually opened. The campaign concept, both product/contact sheets and official logo raster were visually opened; the approved SVG was checked for its viewBox and self-contained vector structure. Local fixture derivatives/system fallback are reversible preparation only; the pending owner question concerns final visual/fallback acceptance, not an assertion of licensed launch media. No published-prototype inspection, new image generation or external asset sourcing is claimed.
+
 The complete one-page `ALVA_Loja_Online.pdf` was rendered with macOS `sips -s format png` to a scratch PNG and visually inspected from header to footer. It shows the centered official logo, olive top strip, full-width coastal hero with model on the right/text left, yellow category strip, three-column nine-product collection, teal institutional block, newsletter and four-column footer. It is the desktop composition reference, not evidence of implemented interaction or a mobile layout.
 
 | Source | Inspection and permitted preparation | Production limitation |
