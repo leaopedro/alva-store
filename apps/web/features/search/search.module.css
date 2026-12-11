@@ -1,0 +1,18 @@
+.page { max-width: 700px; margin: 0 auto; padding: 70px 5% 90px; min-height: 60vh; }
+.panel { min-width: 0; }
+.title { font-family: var(--font-editorial); font-size: clamp(30px, 4vw, 38px); font-weight: 400; line-height: 1.15; letter-spacing: -.6px; margin-bottom: 28px; }
+.demo { color: var(--text-secondary); font-size: 12px; margin-top: -12px; margin-bottom: 20px; }
+.form { display: flex; gap: 8px; }
+.form input { width: 100%; min-width: 0; border: 1px solid var(--border-subtle); border-radius: 0; background: var(--background-page); color: var(--text-primary); padding: 12px 14px; min-height: 49px; font-size: 15px; }
+.status { color: var(--text-secondary); font-size: 14px; min-height: 24px; margin: 18px 0 12px; }
+.suggestions { list-style: none; padding: 0; margin: 0; }
+.suggestions li { border-bottom: 1px solid var(--border-subtle); }
+.suggestion { display: flex; align-items: center; gap: 14px; min-height: 80px; padding: 12px 0; text-decoration: none; }
+.suggestion:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.thumbnail { width: 54px; height: 54px; flex-shrink: 0; overflow: hidden; background: var(--background-surface); }
+.thumbnail img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumbnail span { font-size: 8px; padding: 3px; }
+.suggestionText { min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.suggestionText strong { font-size: 15px; line-height: 1.4; }
+.suggestionText > span { color: var(--text-secondary); font-size: 13px; }
+@media (max-width: 720px) { .page { padding: 48px 5% 60px; } .form { flex-wrap: wrap; } .form input { flex: 1 1 180px; } }
