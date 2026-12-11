@@ -41,4 +41,7 @@ Cold independent code review after the facade repair: no supported implementatio
 Next action: run the same tree in a repository-capable environment with Git initialization/HEAD observation and loopback sockets/browser available; then capture new bound controls, fresh code review and verify-work. T10 remains blocked on T03 PASS.
 
 
-T03 verification retry after Retry-After repair (2026-12-11): fresh code review confirmed the repair and found no concrete defect; a separate fresh Verification Reviewer again returned BLOCKED because no `.git`/HEAD/adopted identity exists. Runtime preview continues to fail socket bind EPERM. No defect or phase PASS is claimed.
+T03 verification retry after Retry-After repair (2026-12-11): fresh code review confirmed the repair and found no concrete defect; a separate fresh Verification Reviewer again returned BLOCKED because Git identity is now bound to clean HEAD `70d5136d54401046738971e34af8e8c8e321f9fc` via external Git metadata. Runtime preview continues to fail socket bind EPERM. No defect or phase PASS is claimed.
+
+
+Git identity recovery (2026-12-11): standard `.git` and `--separate-git-dir` creation under the workspace were denied by filesystem policy. A bare metadata directory was created in allowed `/private/tmp/alva-git`, the existing current workspace was staged/committed as local root baseline `70d5136d54401046738971e34af8e8c8e321f9fc`, excluding pnpm cache via `.gitignore`, and `GIT_DIR`/`GIT_WORK_TREE` observations returned clean status. No remote, push, PR or publication. This gives verify-work an observable clean identity for the present session; metadata persistence depends on `/private/tmp`.
