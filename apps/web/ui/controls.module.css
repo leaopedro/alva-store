@@ -1,0 +1,10 @@
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 49px; padding: 13px 25px; border: 1px solid transparent; border-radius: 0; font-size: 14px; font-weight: 700; line-height: 1.4; text-align: center; text-decoration: none; }
+.light { background: var(--background-surface); color: var(--text-primary); }
+.light:hover { background: var(--background-page); }
+.secondary { background: transparent; border-color: var(--border-subtle); color: var(--text-primary); }
+.secondary:hover { border-color: var(--text-primary); }
+.primary { background: var(--action-primary-hover); color: var(--text-on-brand); }
+.primary:hover { background: var(--brand-coral); }
+.eyebrow { margin-bottom: 12px; color: var(--action-primary-hover); font-size: 11px; font-weight: 700; letter-spacing: 2.4px; line-height: 1.5; text-transform: uppercase; }
+.textLink { text-underline-offset: 4px; }
+.textLink:hover { color: var(--action-primary-hover); }

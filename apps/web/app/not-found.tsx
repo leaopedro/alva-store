@@ -1,1 +1,5 @@
-export default function NotFound() { return <main><h1>Não encontramos esta página.</h1><a href="/">Voltar à loja</a></main>; }
+import { InformationPage } from '../ui/information-page';
+
+export default function NotFound() {
+  return <InformationPage title="Não encontramos esta página."><p>Verifique o endereço ou volte à loja.</p></InformationPage>;
+}

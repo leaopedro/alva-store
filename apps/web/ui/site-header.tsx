@@ -1,0 +1,55 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
+import { Icon, Logo, Sun } from './brand';
+import { categories, collectionHref } from './navigation';
+import styles from './site-header.module.css';
+
+export function SiteHeader() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const header = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') { setMenuOpen(false); menuButton.current?.focus(); }
+    }
+    function closeOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !header.current?.contains(event.target)) setMenuOpen(false);
+    }
+    const desktop = window.matchMedia('(min-width: 901px)');
+    function closeOnDesktop() { if (desktop.matches) setMenuOpen(false); }
+    document.addEventListener('keydown', closeOnEscape);
+    document.addEventListener('pointerdown', closeOutside);
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape);
+      document.removeEventListener('pointerdown', closeOutside);
+      desktop.removeEventListener('change', closeOnDesktop);
+    };
+  }, [menuOpen]);
+
+  const links = <><Link href={collectionHref()} onClick={() => setMenuOpen(false)}>Novidades</Link>{categories.map(category => <Link key={category.value} href={collectionHref(category.value)} onClick={() => setMenuOpen(false)}>{category.label}</Link>)}</>;
+
+  return <>
+    <div className={styles.topbar}><Sun/><span>PRAIA DO ROSA, SC</span><Sun/></div>
+    <header className={styles.header} ref={header}>
+      <div className={styles.row}>
+        <nav className={styles.desktopNav} aria-label="Navegação principal">{links}</nav>
+        <button ref={menuButton} type="button" className={`${styles.iconButton} ${styles.menuButton}`} aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'} aria-controls="mobile-menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}><Icon name={menuOpen ? 'close' : 'menu'}/></button>
+        <Link className={styles.logo} href="/" aria-label="ALVA · Voltar à página inicial" onClick={() => setMenuOpen(false)}><Logo/></Link>
+        <div className={styles.actions}>
+          <button className={styles.iconButton} type="button" disabled aria-label="Pesquisar — em breve na demonstração" title="Pesquisa em breve na demonstração"><Icon name="search"/></button>
+          <button className={`${styles.iconButton} ${styles.favorite}`} type="button" disabled aria-label="Meus favoritos — indisponível na demonstração" title="Favoritos indisponíveis na demonstração"><Icon name="heart"/></button>
+          <button className={styles.iconButton} type="button" disabled aria-label="Sacola — compras indisponíveis na demonstração" title="Compras indisponíveis na demonstração"><Icon name="bag"/><span className={styles.badge} aria-hidden="true">0</span></button>
+        </div>
+      </div>
+      <nav id="mobile-menu" className={styles.mobileNav} aria-label="Menu mobile" hidden={!menuOpen}>
+        {links}
+        <button type="button" disabled>Meus favoritos · indisponível na demonstração</button>
+      </nav>
+    </header>
+  </>;
+}

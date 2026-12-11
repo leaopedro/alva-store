@@ -1,0 +1,129 @@
+{
+  "usage": "Demonstração somente. Mídia conceitual ilustrativa; não comprova mercadorias ou propriedade reais. Direitos de lançamento pendentes (O07/O10).",
+  "originals": [
+    {
+      "file": "Golden-hour tropical fashion on Praia do Rosa.png",
+      "sha256": "fad56dfb54eb614fbee489c74c883327be7ad0ea5d8653574b8abd67c09922b5"
+    },
+    {
+      "file": "Brazilian resortwear and jewelry collection.png",
+      "sha256": "b6499baf254d13a89e97f914342c7643c2f2ed697b4f0abeca153b239a3924e0"
+    },
+    {
+      "file": "Brazilian Coastal Boutique Summer Collection.png",
+      "sha256": "43f07b2d3859161ed6f0fa82b3f21a56edf7c52ad7034fb164a7926dbbae6969"
+    }
+  ],
+  "outputs": [
+    {
+      "file": "campaign-768.webp",
+      "source": "Golden-hour tropical fashion on Praia do Rosa.png",
+      "width": 768
+    },
+    {
+      "file": "campaign-1536.webp",
+      "source": "Golden-hour tropical fashion on Praia do Rosa.png",
+      "width": 1536
+    },
+    {
+      "file": "biquini-solar.webp",
+      "source": "Brazilian resortwear and jewelry collection.png",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "size": 512
+      },
+      "width": 512
+    },
+    {
+      "file": "kimono-mare.webp",
+      "source": "Brazilian resortwear and jewelry collection.png",
+      "crop": {
+        "left": 512,
+        "top": 0,
+        "size": 512
+      },
+      "width": 512
+    },
+    {
+      "file": "anel-onda.webp",
+      "source": "Brazilian resortwear and jewelry collection.png",
+      "crop": {
+        "left": 1024,
+        "top": 0,
+        "size": 512
+      },
+      "width": 512
+    },
+    {
+      "file": "biquini-mata.webp",
+      "source": "Brazilian resortwear and jewelry collection.png",
+      "crop": {
+        "left": 0,
+        "top": 512,
+        "size": 512
+      },
+      "width": 512
+    },
+    {
+      "file": "conjunto-aurora.webp",
+      "source": "Brazilian resortwear and jewelry collection.png",
+      "crop": {
+        "left": 512,
+        "top": 512,
+        "size": 512
+      },
+      "width": 512
+    },
+    {
+      "file": "argolas-lua.webp",
+      "source": "Brazilian resortwear and jewelry collection.png",
+      "crop": {
+        "left": 1024,
+        "top": 512,
+        "size": 512
+      },
+      "width": 512
+    },
+    {
+      "file": "bolsa-raiz.webp",
+      "source": "Brazilian Coastal Boutique Summer Collection.png",
+      "crop": {
+        "left": 0,
+        "top": 0,
+        "size": 627
+      },
+      "width": 512
+    },
+    {
+      "file": "lenco-sol-mar.webp",
+      "source": "Brazilian Coastal Boutique Summer Collection.png",
+      "crop": {
+        "left": 627,
+        "top": 0,
+        "size": 627
+      },
+      "width": 512
+    },
+    {
+      "file": "chapeu-brisa.webp",
+      "source": "Brazilian Coastal Boutique Summer Collection.png",
+      "crop": {
+        "left": 0,
+        "top": 627,
+        "size": 627
+      },
+      "width": 512
+    },
+    {
+      "file": "store-concept.webp",
+      "source": "Brazilian Coastal Boutique Summer Collection.png",
+      "crop": {
+        "left": 627,
+        "top": 627,
+        "size": 627
+      },
+      "width": 627
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+.footer { padding: 47px 6% 0; background: var(--background-footer); color: var(--text-secondary); font-size: 13px; }
+.columns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px; padding: 0 8px 35px; }
+.columns h2 { margin: 0 0 4px; color: var(--text-primary); font-size: 14px; font-weight: 700; }
+.columns nav { display: flex; flex-direction: column; align-items: flex-start; }
+.columns a { min-height: 26px; text-decoration: none; }
+.columns a:hover { color: var(--action-primary-hover); text-decoration: underline; text-underline-offset: 4px; }
+.columns p { margin: 0; line-height: 1.95; }
+.brand img { display: block; height: auto; }
+.brand p { margin-top: 15px; }
+.bottom { display: flex; justify-content: space-between; gap: 20px; border-top: 1px solid var(--border-subtle); padding: 12px 0 16px; font-size: 11px; }
+.bottom p { margin: 0; }
+@media (max-width: 720px) { .footer { padding: 38px 5% 0; } .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 20px; padding: 0 0 28px; } .columns a { min-height: 36px; display: inline-flex; align-items: center; } .bottom { flex-direction: column; gap: 5px; } }
