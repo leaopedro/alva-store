@@ -33,3 +33,5 @@ h1, h2, h3, p { margin-top: 0; }
 .skip-link { position: absolute; z-index: 50; left: 16px; top: 8px; padding: 10px 16px; background: var(--background-page); transform: translateY(-160%); }
 .skip-link:focus { transform: translateY(0); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; } }
+/* Product quick detail covers the direct route rendered beneath the global shell. */
+#site-background[data-product-overlay='open'] main { visibility: hidden; }

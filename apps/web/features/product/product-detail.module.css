@@ -1,0 +1,34 @@
+.main { width: min(1100px, 100%); min-height: 58vh; margin: 0 auto; padding: 64px 5% 90px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, .88fr); gap: clamp(32px, 6vw, 76px); align-items: start; }
+.media { aspect-ratio: 1; overflow: hidden; background: #eee6da; }
+.media img { width: 100%; height: 100%; object-fit: cover; }
+.placeholder { display: grid; width: 100%; height: 100%; min-height: 300px; place-items: center; color: #655c50; }
+.copy { padding: 16px 0; }
+.eyebrow { color: var(--color-coral, #b8492d); font-size: 12px; letter-spacing: .13em; text-transform: uppercase; }
+.copy h1 { margin: 10px 0 16px; font: 400 clamp(32px, 4vw, 46px)/1.1 var(--font-editorial, Georgia, serif); }
+.price { font-size: 24px; font-weight: 650; }
+.description { margin: 22px 0 30px; line-height: 1.65; white-space: pre-wrap; }
+.optionLabel { margin: 0 0 10px; font-weight: 600; }
+.options { display: flex; flex-wrap: wrap; gap: 9px; }
+.option { min-width: 48px; min-height: 46px; border: 1px solid #bcb2a3; background: transparent; color: inherit; cursor: pointer; }
+.option[aria-pressed="true"] { color: white; background: #747b41; border-color: #747b41; }
+.option:disabled { opacity: .48; cursor: not-allowed; text-decoration: line-through; }
+.availability { min-height: 24px; margin: 10px 0 18px; color: #685e50; font-size: 14px; }
+.actions { display: flex; gap: 10px; }
+.actions button { min-height: 50px; }
+.actions button:disabled { opacity: .58; cursor: not-allowed; }
+.demo { margin-top: 18px; font-size: 13px; color: #695f51; }
+.overlay { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 4vh 15px; background: rgba(34,27,20,.48); }
+.dialog { position: relative; width: min(900px, 100%); max-height: 92vh; overflow: auto; background: #fcf8f0; box-shadow: 0 16px 60px rgba(34,27,20,.22); }
+.dialog .main { width: 100%; min-height: 0; padding: 36px; }
+.close { position: absolute; z-index: 1; right: 12px; top: 12px; width: 42px; height: 42px; border: 0; background: #fcf8f0; font-size: 27px; cursor: pointer; }
+.notFound { padding: 68px 5%; text-align: center; }
+@media (max-width: 720px) {
+ .main { padding: 34px 20px 48px; }
+ .layout { grid-template-columns: 1fr; gap: 12px; }
+ .media { max-height: min(65vh, 420px); }
+ .copy { padding-top: 12px; }
+ .overlay { display: block; padding: 0; }
+ .dialog { width: 100%; height: 100dvh; max-height: none; }
+ .dialog .main { padding: 58px 20px 34px; }
+}

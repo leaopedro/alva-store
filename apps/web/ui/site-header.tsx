@@ -1,26 +1,28 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Icon, Logo, Sun } from './brand';
 import { categories, collectionHref } from './navigation';
+import { useOverlayManager } from './overlay-context';
 import styles from './site-header.module.css';
 
 export function SiteHeader() {
-  const [menuOpen, setMenuOpen] = useState(false);
+  const { activeOverlay, toggleMenu, closeMenu } = useOverlayManager();
+  const menuOpen = activeOverlay === 'menu';
   const menuButton = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!menuOpen) return;
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') { setMenuOpen(false); menuButton.current?.focus(); }
+      if (event.key === 'Escape') { closeMenu(); menuButton.current?.focus(); }
     }
     function closeOutside(event: PointerEvent) {
-      if (event.target instanceof Node && !header.current?.contains(event.target)) setMenuOpen(false);
+      if (event.target instanceof Node && !header.current?.contains(event.target)) closeMenu();
     }
     const desktop = window.matchMedia('(min-width: 901px)');
-    function closeOnDesktop() { if (desktop.matches) setMenuOpen(false); }
+    function closeOnDesktop() { if (desktop.matches) closeMenu(); }
     document.addEventListener('keydown', closeOnEscape);
     document.addEventListener('pointerdown', closeOutside);
     desktop.addEventListener('change', closeOnDesktop);
@@ -29,17 +31,17 @@ export function SiteHeader() {
       document.removeEventListener('pointerdown', closeOutside);
       desktop.removeEventListener('change', closeOnDesktop);
     };
-  }, [menuOpen]);
+  }, [menuOpen, closeMenu]);
 
-  const links = <><Link href={collectionHref()} onClick={() => setMenuOpen(false)}>Novidades</Link>{categories.map(category => <Link key={category.value} href={collectionHref(category.value)} onClick={() => setMenuOpen(false)}>{category.label}</Link>)}</>;
+  const links = <><Link href={collectionHref()} onClick={closeMenu}>Novidades</Link>{categories.map(category => <Link key={category.value} href={collectionHref(category.value)} onClick={closeMenu}>{category.label}</Link>)}</>;
 
   return <>
     <div className={styles.topbar}><Sun/><span>PRAIA DO ROSA, SC</span><Sun/></div>
     <header className={styles.header} ref={header}>
       <div className={styles.row}>
         <nav className={styles.desktopNav} aria-label="Navegação principal">{links}</nav>
-        <button ref={menuButton} type="button" className={`${styles.iconButton} ${styles.menuButton}`} aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'} aria-controls="mobile-menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}><Icon name={menuOpen ? 'close' : 'menu'}/></button>
-        <Link className={styles.logo} href="/" aria-label="ALVA · Voltar à página inicial" onClick={() => setMenuOpen(false)}><Logo/></Link>
+        <button ref={menuButton} type="button" className={`${styles.iconButton} ${styles.menuButton}`} aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'} aria-controls="mobile-menu" aria-expanded={menuOpen} onClick={toggleMenu}><Icon name={menuOpen ? 'close' : 'menu'}/></button>
+        <Link className={styles.logo} href="/" aria-label="ALVA · Voltar à página inicial" onClick={closeMenu}><Logo/></Link>
         <div className={styles.actions}>
           <button className={styles.iconButton} type="button" disabled aria-label="Pesquisar — em breve na demonstração" title="Pesquisa em breve na demonstração"><Icon name="search"/></button>
           <button className={`${styles.iconButton} ${styles.favorite}`} type="button" disabled aria-label="Meus favoritos — indisponível na demonstração" title="Favoritos indisponíveis na demonstração"><Icon name="heart"/></button>
