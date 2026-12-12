@@ -26,6 +26,7 @@ export const storefrontBrand = {
     height: 395,
   },
   assets: {
+    favicon: '/brand/alva-mark.svg',
     campaign: {
       mobile: '/fixtures/campaign-768.webp',
       desktop: '/fixtures/campaign-1536.webp',

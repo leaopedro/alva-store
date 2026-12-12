@@ -4,6 +4,7 @@ import { storefrontBrand, storefrontBrandStyle } from '../config/storefront-bran
 describe('storefront brand configuration', () => {
   it('derives shared shop labels and metadata from the central identity', () => {
     expect(storefrontBrand.logo.alt).toContain(storefrontBrand.name);
+    expect(storefrontBrand.assets.favicon).toMatch(/^\/brand\//);
     expect(storefrontBrand.metadata.title).toContain(storefrontBrand.name);
     expect(storefrontBrand.metadata.title).toContain(storefrontBrand.location.name);
     expect(storefrontBrand.copy.newsletterTitle).toContain(storefrontBrand.name);

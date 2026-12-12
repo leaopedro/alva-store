@@ -3,7 +3,7 @@
 The storefront's editable identity lives in [`apps/web/config/storefront-brand.ts`](../apps/web/config/storefront-brand.ts). Change the identity there to rebrand the shop:
 
 - `name`, `location`, and `tagline` supply the shared header/footer, information pages, contact copy, metadata, and accessible logo labels.
-- `logo.src`, `logo.width`, and `logo.height` select the replacement logo in `apps/web/public/brand/`; update `logo.alt` only if the computed name/location is not an accurate description. `assets.campaign` and `assets.storefront` hold the editorial image paths, descriptions, and dimensions.
+- `logo.src`, `logo.width`, and `logo.height` select the replacement logo in `apps/web/public/brand/`; update `logo.alt` only if the computed name/location is not an accurate description. `assets.favicon` selects the browser-tab mark. `assets.campaign` and `assets.storefront` hold the editorial image paths, descriptions, and dimensions.
 - `theme.colors` and `theme.typography` feed the CSS custom properties used by the storefront components, including campaign/editorial overlays. Keep text/brand contrast readable when changing the palette.
 - `copy` holds the campaign, about, newsletter, and shared demo notices and disabled-action labels. Update brand-specific wording here when the store, locale, or tone changes. Product names and descriptions remain catalog data.
 
