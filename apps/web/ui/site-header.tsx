@@ -7,9 +7,11 @@ import { storefrontBrand } from '../config/storefront-brand';
 import { categories, collectionHref } from './navigation';
 import { useOverlayManager } from './overlay-context';
 import styles from './site-header.module.css';
+import { useShopState } from './shop-state';
 
 export function SiteHeader() {
   const { activeOverlay, toggleMenu, closeMenu } = useOverlayManager();
+  const { favorites, bag } = useShopState();
   const menuOpen = activeOverlay === 'menu';
   const menuButton = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
@@ -45,13 +47,14 @@ export function SiteHeader() {
         <Link className={styles.logo} href="/" aria-label={`${storefrontBrand.name} · Voltar à página inicial`} onClick={closeMenu}><Logo/></Link>
         <div className={styles.actions}>
           <Link className={styles.iconButton} href="/busca" aria-label="Pesquisar produtos" title="Pesquisar produtos" onClick={closeMenu}><Icon name="search"/></Link>
-          <button className={`${styles.iconButton} ${styles.favorite}`} type="button" disabled aria-label={`${storefrontBrand.copy.favoritesLabel} — ${storefrontBrand.copy.favoritesUnavailable}`} title={storefrontBrand.copy.favoriteActionTitle}><Icon name="heart"/></button>
-          <button className={styles.iconButton} type="button" disabled aria-label={`${storefrontBrand.copy.bagLabel} — ${storefrontBrand.copy.bagUnavailable}`} title={storefrontBrand.copy.purchasesUnavailableTitle}><Icon name="bag"/><span className={styles.badge} aria-hidden="true">0</span></button>
+          <Link className={`${styles.iconButton} ${styles.favorite}`} href="/favoritos" aria-label={`${storefrontBrand.copy.favoritesLabel} (${favorites.length})`} title={storefrontBrand.copy.favoritesLabel} onClick={closeMenu}><Icon name="heart"/><span className={styles.badge} aria-hidden="true">{favorites.length}</span></Link>
+          <Link className={styles.iconButton} href="/sacola" aria-label={`${storefrontBrand.copy.bagLabel} (${bag.reduce((total, line) => total + line.quantity, 0)})`} title={storefrontBrand.copy.bagLabel} onClick={closeMenu}><Icon name="bag"/><span className={styles.badge} aria-hidden="true">{bag.reduce((total, line) => total + line.quantity, 0)}</span></Link>
         </div>
       </div>
       <nav id="mobile-menu" className={styles.mobileNav} aria-label="Menu mobile" hidden={!menuOpen}>
         {links}
-        <button type="button" disabled>{storefrontBrand.copy.mobileFavoritesUnavailable}</button>
+        <Link href="/favoritos" onClick={closeMenu}>Meus favoritos ({favorites.length})</Link>
+        <Link href="/sacola" onClick={closeMenu}>Minha sacola ({bag.reduce((total, line) => total + line.quantity, 0)})</Link>
       </nav>
     </header>
   </>;

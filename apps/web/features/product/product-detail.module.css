@@ -17,6 +17,9 @@
 .actions { display: flex; gap: 10px; }
 .actions button { min-height: 50px; }
 .actions button:disabled { opacity: .58; cursor: not-allowed; }
+.favorite { min-width: 52px; padding: 10px 16px; }
+.favorite[aria-pressed="true"] { color: var(--brand-coral); border-color: var(--brand-coral); }
+.favorite[aria-pressed="true"] svg { fill: var(--brand-coral); }
 .demo { margin-top: 18px; font-size: 13px; color: var(--text-secondary); }
 .overlay { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 4vh 15px; background: var(--overlay-backdrop); }
 .dialog { position: relative; width: min(900px, 100%); max-height: 92vh; overflow: auto; background: var(--background-page); box-shadow: var(--overlay-shadow); }

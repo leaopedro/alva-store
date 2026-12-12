@@ -52,7 +52,7 @@ test('T13 visual QA records the main routes and checks the source widths', async
     if (route.key === 'search') await expect(page.getByText(storefrontBrand.copy.searchDemoNotice)).toBeVisible();
     if (route.key === 'product') {
       await expect(page.getByText(storefrontBrand.copy.productDemoNotice)).toBeVisible();
-      await expect(page.getByRole('button', { name: storefrontBrand.copy.productAddToBagUnavailable })).toBeDisabled();
+      await expect(page.getByRole('button', { name: storefrontBrand.copy.productAddToBagLabel })).toBeDisabled();
     }
     const images = await page.locator('main img').all();
     for (const image of images) {
@@ -94,27 +94,34 @@ test('T13 visual QA records the main routes and checks the source widths', async
   await fs.writeFile(path.join(evidenceDirectory, 'responsive-matrix.json'), `${JSON.stringify({ widths, matrix, externalRequests, pageErrors }, null, 2)}\n`);
 });
 
-test('T13 E2E-23/CA-CAT-04: mobile menu, unavailable favorite/bag, and working search stay isolated', async ({ page }) => {
+test('T13 E2E-23: mobile menu, favorites, demo bag, and search are available', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   const menuButton = page.getByRole('button', { name: 'Abrir menu' });
   await menuButton.click();
   const menu = page.getByRole('navigation', { name: 'Menu mobile' });
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole('button', { name: /favoritos.*indisponível na demonstração/i })).toBeDisabled();
-  await expect(page.getByRole('button', { name: /sacola.*indisponíveis na demonstração/i })).toBeDisabled();
+  await expect(menu.getByRole('link', { name: 'Meus favoritos (0)' })).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'Minha sacola (0)' })).toBeVisible();
 
   await menu.getByRole('link', { name: 'Pratas', exact: true }).click();
   await expect(page).toHaveURL(/categoria=pratas/);
   await expect(page.getByRole('article')).toHaveCount(2);
   const firstCard = page.getByRole('article').first();
-  const favorite = firstCard.getByRole('button', { name: /Favoritar .* indisponível na demonstração/ });
-  await expect(favorite).toBeDisabled();
-  const favoriteBox = await favorite.boundingBox();
-  if (!favoriteBox) throw new Error('Fixture favorite control has no visible hit target.');
-  await page.mouse.click(favoriteBox.x + favoriteBox.width / 2, favoriteBox.y + favoriteBox.height / 2);
+  const favorite = firstCard.locator('button[aria-pressed]');
+  await favorite.focus();
+  await page.keyboard.press('Space');
+  await expect(favorite).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => favorite.locator('svg').evaluate(icon => getComputedStyle(icon).fill)).toBe('rgb(215, 92, 47)');
   await expect(page).toHaveURL(/categoria=pratas/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Abrir menu' }).click();
+  await page.getByRole('navigation', { name: 'Menu mobile' }).getByRole('link', { name: 'Meus favoritos (1)' }).click();
+  await expect(page).toHaveURL('/favoritos');
+  await expect(page.getByRole('article')).toHaveCount(1);
+  await page.getByRole('article').getByRole('button', { name: /Remover dos favoritos:/ }).click();
+  await expect(page.getByRole('heading', { name: 'Você ainda não tem favoritos.' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Pesquisar produtos' }).click();
   await expect(page).toHaveURL('/busca');
@@ -128,4 +135,39 @@ test('T13 E2E-23/CA-CAT-04: mobile menu, unavailable favorite/bag, and working s
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL('/busca?q=Lua');
   await expect(page.getByRole('searchbox', { name: 'Pesquisar produtos' })).toHaveValue('Lua');
+
+  await page.goto('/produto/argolas-lua');
+  const addToBag = page.getByRole('button', { name: 'Adicionar à sacola' });
+  await expect(addToBag).toBeEnabled();
+  await addToBag.click();
+  await expect(page).toHaveURL('/sacola');
+  await expect(page.getByRole('heading', { name: 'Sua sacola (1)' })).toBeVisible();
+  await expect(page.getByText('Argolas Lua', { exact: true })).toBeVisible();
+  await expect(page.locator('main').getByText(/189,90/).first()).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Sua sacola (1)' })).toBeVisible();
+  await page.evaluate(() => localStorage.setItem('alva-demo-favorites-v1', '{malformed'));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Sua sacola (1)' })).toBeVisible();
+  await page.getByRole('link', { name: `${storefrontBrand.name} · Voltar à página inicial` }).first().click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('link', { name: 'Sacola (1)' })).toBeVisible();
+  const homeFavorite = page.getByRole('article').first().locator('button[aria-pressed]');
+  await homeFavorite.click();
+  await expect(homeFavorite).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('link', { name: 'Ver coleção', exact: true }).click();
+  await expect(page).toHaveURL('/#colecao');
+  await expect(page.getByRole('link', { name: 'Sacola (1)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Abrir menu' }).click();
+  await expect(page.getByRole('navigation', { name: 'Menu mobile' }).getByRole('link', { name: 'Meus favoritos (1)' })).toBeVisible();
+  await page.getByRole('link', { name: 'Pesquisar produtos' }).click();
+  const preservedSearch = page.getByRole('searchbox', { name: 'Pesquisar produtos' });
+  await preservedSearch.fill('Lua');
+  await preservedSearch.press('Enter');
+  await expect(page).toHaveURL('/colecao?q=Lua');
+  await page.getByRole('link', { name: 'Limpar busca', exact: true }).click();
+  await expect(page).toHaveURL('/colecao');
+  await expect(page.getByRole('link', { name: 'Sacola (1)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Abrir menu' }).click();
+  await expect(page.getByRole('navigation', { name: 'Menu mobile' }).getByRole('link', { name: 'Meus favoritos (1)' })).toBeVisible();
 });

@@ -62,13 +62,14 @@ test('T12 product detail uses fixture variants, intercepted URL history, focus c
   await expect(page.locator('#site-background')).toHaveJSProperty('inert', true);
   expect(await page.getByRole('link', { name: 'Pular para o conteúdo' }).evaluate(link => (link.closest('#site-background') as HTMLElement | null)?.inert)).toBe(true);
   await expect(dialog.getByRole('button', { name: 'P', exact: true })).toHaveAttribute('aria-pressed', 'false');
-  await expect(dialog.getByRole('button', { name: 'Adicionar à sacola · indisponível na demonstração' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Adicionar à sacola' })).toBeDisabled();
   await dialog.getByRole('button', { name: 'M', exact: true }).click();
   await expect(dialog.getByRole('button', { name: 'M', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByRole('button', { name: 'Adicionar à sacola' })).toBeEnabled();
   await expect(dialog.getByRole('button', { name: 'G · indisponível', exact: true })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Fechar detalhe do produto' }).focus();
   await page.keyboard.press('Shift+Tab');
-  await expect(dialog.getByRole('button', { name: 'GG', exact: true })).toBeFocused();
+  await expect(dialog.getByRole('button', { name: /Adicionar aos favoritos: Biquíni Solar/ })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL('/colecao');
   await expect(dialog).toHaveCount(0);
@@ -96,7 +97,7 @@ test('T12 single-option fixture is selected on direct URLs and the detail layout
       columns: getComputedStyle(layout).gridTemplateColumns.split(' ').length,
       collision: (() => {
         const first = layout.querySelector('[aria-describedby="demo-note"]')!.getBoundingClientRect();
-        const second = layout.querySelector('[aria-label="Favoritos indisponíveis na demonstração"]')!.getBoundingClientRect();
+        const second = layout.querySelector('button[aria-pressed]')!.getBoundingClientRect();
         return first.right > second.left && first.left < second.right && first.bottom > second.top && first.top < second.bottom;
       })(),
     }));
@@ -109,5 +110,5 @@ test('T12 single-option fixture is selected on direct URLs and the detail layout
   await expect(page.getByRole('heading', { name: 'Não encontramos esta página.' })).toBeVisible();
   await page.goto('/contato');
   await expect(page.getByRole('heading', { name: 'Contato', level: 1 })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Sacola — compras indisponíveis na demonstração' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sacola (0)' })).toBeVisible();
 });

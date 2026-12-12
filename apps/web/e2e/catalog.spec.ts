@@ -17,11 +17,11 @@ test('E2E-01/02/03: home catalog, combined filters/order and browser history rep
   await filters.getByRole('link', { name: 'Pratas', exact: true }).click();
   await expect(page.getByRole('article')).toHaveCount(2);
   await expect(page.getByRole('article').first()).toHaveAttribute('aria-label', 'Anel Onda');
-  await page.getByLabel('Ordenar produtos').selectOption('maior-preco');
+  await page.getByRole('region', { name: 'Conheça a coleção.' }).getByLabel('Ordenar produtos').selectOption('maior-preco');
   await expect(page.getByRole('article').first()).toHaveAttribute('aria-label', 'Argolas Lua');
   await expect(page).toHaveURL(/categoria=pratas&ordem=maior-preco#colecao$/);
   await page.goBack();
-  await expect(page.getByLabel('Ordenar produtos')).toHaveValue('destaques');
+  await expect(page.getByRole('region', { name: 'Conheça a coleção.' }).getByLabel('Ordenar produtos')).toHaveValue('destaques');
   await expect(page.getByRole('article').first()).toHaveAttribute('aria-label', 'Anel Onda');
   await page.goForward();
   await expect(page.getByRole('article').first()).toHaveAttribute('aria-label', 'Argolas Lua');
@@ -32,7 +32,7 @@ test('E2E-01/02/03: home catalog, combined filters/order and browser history rep
   await page.goto('/colecao?categoria=invalid&ordem=invalid&extra=discard');
   await expect(page).toHaveURL('/colecao');
   await expect(page.getByRole('article')).toHaveCount(9);
-  await page.getByLabel('Ordenar produtos').selectOption('menor-preco');
+  await page.getByRole('region', { name: 'Conheça a coleção.' }).getByLabel('Ordenar produtos').selectOption('menor-preco');
   await expect(page.getByRole('article').first()).toHaveAttribute('aria-label', 'Lenço Sol & Mar');
 });
 

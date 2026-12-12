@@ -27,6 +27,7 @@ The original requested deliverables were a lower-level technical design and an i
 | D11 | Use provider-hosted confirmation and order status for v1. | This resolves the S09 ownership choice; actual guest access, pending payment, refresh and recovery remain provider-proof gates. |
 | D12 | Use standard variants and ordinary independently stocked fixed sets. | No mix-and-match builder or native kit dependency in v1. Real product mappings still need evidence. |
 | D13 | Execute the project handoff as ALVA's implementation orchestrator (2026-12-10). | Local reversible implementation and verification are authorized under the handoff's sequencing, delegation and independent gates; D09 remains historical. No spending, provider mutation, real transaction, external message or public release authorization is implied. |
+| D14 | Fix the disabled local storefront controls after the T13 verification findings (2026-12-12). | Authorizes browser-local fixture favorites and a demo bag sufficient to exercise navigation, selection, and state preservation as a bounded T13 repair. This does not authorize provider-backed cart work, checkout, payment, or any real transaction, and it does not claim T20–T23 complete. |
 
 Nuvemshop is the leading commerce candidate, not a confirmed eligible subscription. Vercel + Railway are selected hosts. The user accepted hosted S09 and ordinary product modeling, then superseded the earlier framework/hosting recommendation with D10. No infrastructure has been provisioned.
 

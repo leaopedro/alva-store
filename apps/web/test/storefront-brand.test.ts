@@ -11,7 +11,8 @@ describe('storefront brand configuration', () => {
     expect(storefrontBrand.copy.catalogDemoNotice).toBeTruthy();
     expect(storefrontBrand.copy.searchDemoNotice).toBeTruthy();
     expect(storefrontBrand.copy.productDemoNotice).toContain('Produtos e preços ilustrativos');
-    expect(storefrontBrand.copy.favoriteActionUnavailable('Produto')).toContain('Produto');
+    expect(storefrontBrand.copy.favoriteAddLabel('Produto')).toContain('Produto');
+    expect(storefrontBrand.copy.bagDemoNotice).toContain('Nenhum pagamento será cobrado');
     expect(storefrontBrand.copy.newsletterUnavailableNotice).toContain('Demonstração');
     expect(storefrontBrand.copy.storeIllustrationCaption).toContain(storefrontBrand.name);
   });

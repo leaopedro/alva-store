@@ -5,6 +5,7 @@ import type { Product } from '@alva/contracts';
 import { catalogHref, isCanonicalQuery, normalizeCatalogQuery } from '../features/catalog/query';
 import { formatPrice, permittedCatalogMedia, productPrice, validSwatch } from '../features/catalog/presentation';
 import { ProductCard } from '../features/catalog/product-card';
+import { ShopStateProvider } from '../ui/shop-state';
 
 function product(): Product {
   return { id: 'test', slug: 'test', name: 'Produto de teste', category: 'moda', description: '', images: [], tags: [], characteristics: [], decorativeSwatches: [], variants: [{ id: 'test-v1', sku: 'TEST-V1', options: [{ name: 'Tamanho', value: 'Único' }], price: { currency: 'BRL', minor: 8990 }, availability: 'available' }] };
@@ -41,7 +42,7 @@ describe('catalog URLs and presentation boundary', () => {
     item.tags = ['<a href="javascript:alert(1)">Oferta</a>'];
     item.images = [{ url: 'javascript:alert(1)', alt: '<svg onload=alert(1)>', width: 512, height: 512 }];
     item.decorativeSwatches = [{ label: 'unsafe', color: 'red;background-image:url(javascript:alert(1))' }, { label: 'valid', color: '#D75C2F' }];
-    const html = renderToStaticMarkup(createElement(ProductCard, { product: item }));
+    const html = renderToStaticMarkup(createElement(ShopStateProvider, null, createElement(ProductCard, { product: item })));
     expect(html).toContain('&lt;script&gt;');
     expect(html).toContain('&lt;a href=');
     expect(html).not.toMatch(/<script|<img|background-image|href="javascript:/);
