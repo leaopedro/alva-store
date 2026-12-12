@@ -6,7 +6,7 @@ import type { Product } from '@alva/contracts';
 import { ProductDetail } from './product-detail';
 import styles from './product-detail.module.css';
 
-export function ProductOverlay({ product }: { product: Product }) {
+export function ProductOverlay({ product, error, onRetry }: { product: Product | null; error: boolean; onRetry: () => void }) {
   const router = useRouter();
   const dialog = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -31,9 +31,11 @@ export function ProductOverlay({ product }: { product: Product }) {
     };
   }, [router]);
   return <div className={styles.overlay} onMouseDown={event => { if (event.target === event.currentTarget) router.back(); }}>
-    <section className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="product-title" tabIndex={-1} ref={dialog}>
+    <section className={styles.dialog} role="dialog" aria-modal="true" aria-label={product ? `Detalhe do produto ${product.name}` : error ? 'Falha ao carregar produto' : 'Carregando produto'} tabIndex={-1} ref={dialog}>
       <button type="button" className={styles.close} aria-label="Fechar detalhe do produto" onClick={() => router.back()}>×</button>
-      <ProductDetail product={product}/>
+      {product ? <ProductDetail product={product}/> : <div className={styles.loadState}>
+        {error ? <><h2>Não foi possível carregar este produto.</h2><p role="alert">Tente novamente ou feche o detalhe.</p><button type="button" onClick={onRetry}>Tentar novamente</button></> : <p role="status" aria-live="polite">Carregando produto…</p>}
+      </div>}
     </section>
   </div>;
 }

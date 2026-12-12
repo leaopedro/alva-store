@@ -22,6 +22,9 @@
 .dialog { position: relative; width: min(900px, 100%); max-height: 92vh; overflow: auto; background: #fcf8f0; box-shadow: 0 16px 60px rgba(34,27,20,.22); }
 .dialog .main { width: 100%; min-height: 0; padding: 36px; }
 .close { position: absolute; z-index: 1; right: 12px; top: 12px; width: 42px; height: 42px; border: 0; background: #fcf8f0; font-size: 27px; cursor: pointer; }
+.loadState { min-height: 280px; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 64px 24px; text-align: center; }
+.loadState h2, .loadState p { margin: 0; }
+.loadState button { min-height: 44px; padding: 0 18px; border: 0; background: #747b41; color: white; cursor: pointer; }
 .notFound { padding: 68px 5%; text-align: center; }
 @media (max-width: 720px) {
  .main { padding: 34px 20px 48px; }

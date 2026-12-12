@@ -43,7 +43,7 @@ export function SiteHeader() {
         <button ref={menuButton} type="button" className={`${styles.iconButton} ${styles.menuButton}`} aria-label={menuOpen ? 'Fechar menu' : 'Abrir menu'} aria-controls="mobile-menu" aria-expanded={menuOpen} onClick={toggleMenu}><Icon name={menuOpen ? 'close' : 'menu'}/></button>
         <Link className={styles.logo} href="/" aria-label="ALVA · Voltar à página inicial" onClick={closeMenu}><Logo/></Link>
         <div className={styles.actions}>
-          <button className={styles.iconButton} type="button" disabled aria-label="Pesquisar — em breve na demonstração" title="Pesquisa em breve na demonstração"><Icon name="search"/></button>
+          <Link className={styles.iconButton} href="/busca" aria-label="Pesquisar produtos" title="Pesquisar produtos" onClick={closeMenu}><Icon name="search"/></Link>
           <button className={`${styles.iconButton} ${styles.favorite}`} type="button" disabled aria-label="Meus favoritos — indisponível na demonstração" title="Favoritos indisponíveis na demonstração"><Icon name="heart"/></button>
           <button className={styles.iconButton} type="button" disabled aria-label="Sacola — compras indisponíveis na demonstração" title="Compras indisponíveis na demonstração"><Icon name="bag"/><span className={styles.badge} aria-hidden="true">0</span></button>
         </div>

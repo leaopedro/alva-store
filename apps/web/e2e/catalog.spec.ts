@@ -1,4 +1,11 @@
 import { expect, test } from '@playwright/test';
+
+test('header search action opens the searchable storefront route', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Pesquisar produtos' }).click();
+  await expect(page).toHaveURL('/busca');
+  await expect(page.getByRole('searchbox', { name: 'Pesquisar produtos' })).toBeVisible();
+});
 import type { CatalogResponse } from '@alva/contracts';
 
 test('E2E-01/02/03: home catalog, combined filters/order and browser history reproduce URL state', async ({ page }) => {

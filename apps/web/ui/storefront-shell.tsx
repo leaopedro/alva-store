@@ -12,6 +12,8 @@ export function StorefrontShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [requestedSlug, setRequestedSlug] = useState<string | null>(null);
   const [product, setProduct] = useState<Product | null>(null);
+  const [productLoadError, setProductLoadError] = useState(false);
+  const [productRetry, setProductRetry] = useState(0);
   const [activeOverlay, setActiveOverlay] = useState<OverlayKind>(null);
   const returnFocusSlug = useRef<string | null>(null);
   const previousPath = useRef(pathname);
@@ -38,7 +40,7 @@ export function StorefrontShell({ children }: { children: ReactNode }) {
     popNavigation.current = false;
     if (!routeSlug) {
       if (previousPath.current.startsWith('/produto/')) {
-        setRequestedSlug(null); setProduct(null);
+        setRequestedSlug(null); setProduct(null); setProductLoadError(false);
         setActiveOverlay(null);
         if (returnFocusSlug.current) {
           const slug = returnFocusSlug.current;
@@ -61,15 +63,17 @@ export function StorefrontShell({ children }: { children: ReactNode }) {
       return;
     }
     let active = true;
+    setProduct(null);
+    setProductLoadError(false);
     void fetch(`/api/products/${encodeURIComponent(routeSlug)}`).then(async response => {
       if (!response.ok) throw new Error('Product unavailable');
       return response.json() as Promise<Product>;
-    }).then(value => { if (active) { lastProduct.current = value; setProduct(value); } }).catch(() => { if (active) { setRequestedSlug(null); setActiveOverlay(null); } });
+    }).then(value => { if (active) { lastProduct.current = value; setProduct(value); } }).catch(() => { if (active) setProductLoadError(true); });
     return () => { active = false; };
-  }, [pathname, routeSlug, requestedSlug]);
+  }, [pathname, routeSlug, requestedSlug, productRetry]);
   const context = useMemo(() => ({ activeOverlay, openProduct, toggleMenu, closeMenu }), [activeOverlay, openProduct, toggleMenu, closeMenu]);
   return <OverlayContext.Provider value={context}>
     <div id="site-background" data-product-overlay={activeOverlay === 'product' ? 'open' : undefined} inert={activeOverlay === 'product' ? true : undefined}><SiteHeader/>{children}<SiteFooter/></div>
-    {product && activeOverlay === 'product' && requestedSlug === routeSlug && <ProductOverlay key={product.slug} product={product}/>}
+    {activeOverlay === 'product' && requestedSlug === routeSlug && routeSlug && <ProductOverlay key={routeSlug} product={product} error={productLoadError} onRetry={() => setProductRetry(count => count + 1)}/>}
   </OverlayContext.Provider>;
 }

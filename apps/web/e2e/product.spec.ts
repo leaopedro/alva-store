@@ -1,5 +1,45 @@
 import { expect, test } from '@playwright/test';
 
+test('T13 quick product overlay announces pending state and recovers from a failed request', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let releaseProduct!: () => void;
+  const productResponse = new Promise<void>(resolve => { releaseProduct = resolve; });
+  await page.route('**/api/products/biquini-solar', async route => {
+    await productResponse;
+    await route.continue();
+  });
+  await page.goto('/colecao');
+  await page.getByRole('link', { name: 'Ver Biquíni Solar', exact: true }).click();
+
+  const pendingDialog = page.getByRole('dialog', { name: 'Carregando produto' });
+  await expect(pendingDialog).toBeVisible();
+  await expect(pendingDialog.getByRole('status')).toHaveText('Carregando produto…');
+  await expect(page.locator('#site-background')).toHaveJSProperty('inert', true);
+  await page.screenshot({ path: 'apps/web/.local-evidence/t13/390-product-pending.png' });
+  releaseProduct();
+  const productDialog = page.getByRole('dialog', { name: 'Detalhe do produto Biquíni Solar' });
+  await expect(productDialog).toBeVisible();
+  await expect(productDialog.getByRole('heading', { name: 'Biquíni Solar', level: 1 })).toBeVisible();
+
+  let calls = 0;
+  await page.route('**/api/products/kimono-mare', async route => {
+    calls += 1;
+    if (calls === 1) return route.fulfill({ status: 503, contentType: 'text/plain', body: 'private server detail' });
+    await route.continue();
+  });
+  await page.getByRole('button', { name: 'Fechar detalhe do produto' }).click();
+  await expect(page).toHaveURL('/colecao');
+  await page.getByRole('link', { name: 'Ver Kimono Maré', exact: true }).click();
+  const errorDialog = page.getByRole('dialog', { name: 'Falha ao carregar produto' });
+  await expect(errorDialog).toBeVisible();
+  await expect(errorDialog.getByRole('alert')).toHaveText('Tente novamente ou feche o detalhe.');
+  await expect(errorDialog.getByText('private server detail')).toHaveCount(0);
+  await page.screenshot({ path: 'apps/web/.local-evidence/t13/390-product-error.png' });
+  await errorDialog.getByRole('button', { name: 'Tentar novamente' }).click();
+  await expect(page.getByRole('dialog', { name: 'Detalhe do produto Kimono Maré' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Kimono Maré', level: 1 })).toBeVisible();
+});
+
 test('T12 product detail uses fixture variants, intercepted URL history, focus containment and restoration', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.route('**/api/products/biquini-solar', async route => {
