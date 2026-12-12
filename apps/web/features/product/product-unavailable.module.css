@@ -1,0 +1,7 @@
+.main { width: min(1100px, 100%); min-height: 58vh; margin: 0 auto; padding: 64px 5% 90px; }
+.message { max-width: 620px; margin: 0 auto; padding: clamp(28px, 6vw, 64px); background: var(--background-surface, #f7f0e4); text-align: center; }
+.eyebrow { margin-bottom: 10px; color: var(--brand-coral, #b8492d); font-size: 12px; letter-spacing: .13em; text-transform: uppercase; }
+.message h1 { margin-bottom: 12px; font: 400 clamp(28px, 4vw, 42px)/1.15 var(--font-editorial, Georgia, serif); }
+.message p[role='alert'] { margin-bottom: 24px; }
+.message button { min-height: 48px; padding: 0 22px; border: 0; background: var(--brand-olive, #747b41); color: var(--text-on-brand, #fff8ec); cursor: pointer; }
+@media (max-width: 720px) { .main { padding: 34px 20px 48px; } }

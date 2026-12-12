@@ -101,6 +101,7 @@ test('T12 single-option fixture is selected on direct URLs and the detail layout
     }));
     expect(metrics).toEqual({ overflow: false, columns: width <= 720 ? 1 : 2, collision: false });
     if (width === 390) await page.screenshot({ path: 'apps/web/.local-evidence/t12/390-product-page.png', fullPage: true });
+    if (width === 1440) await page.screenshot({ path: 'apps/web/.local-evidence/t13/1440-direct-product.png', fullPage: true });
   }
   await page.goto('/produto/slug-inexistente');
   await expect(page.getByRole('heading', { name: 'Não encontramos esta página.' })).toBeVisible();
