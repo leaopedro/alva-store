@@ -1,8 +1,9 @@
 import Image from 'next/image';
 import type { SVGProps } from 'react';
+import { storefrontBrand } from '../config/storefront-brand';
 
 export function Logo({ width = 94 }: { width?: number }) {
-  return <Image src="/brand/alva.svg" alt="ALVA · Praia do Rosa" width={width} height={width * 395 / 500} unoptimized />;
+  return <Image src={storefrontBrand.logo.src} alt={storefrontBrand.logo.alt} width={width} height={width * storefrontBrand.logo.height / storefrontBrand.logo.width} unoptimized />;
 }
 
 export function Sun({ className }: { className?: string }) {

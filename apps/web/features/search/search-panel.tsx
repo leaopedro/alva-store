@@ -41,6 +41,11 @@ export function SearchPanel({ initialQuery = '', autoFocus = true, onNavigate, h
   const Title = heading;
 
   useEffect(() => {
+    const savedQuery = new URLSearchParams(window.location.search).get('q');
+    if (savedQuery && savedQuery.slice(0, 120) !== initialQuery) setText(savedQuery.slice(0, 120));
+  }, [initialQuery]);
+
+  useEffect(() => {
     const current = ++generation.current;
     if (!query) return;
     const controller = new AbortController();
@@ -95,7 +100,14 @@ export function SearchPanel({ initialQuery = '', autoFocus = true, onNavigate, h
     {visible?.kind === 'error' && <SearchRetry retryAt={visible.retryAt} onRetry={() => setRetry(value => value + 1)}/>}
     {visible?.kind === 'ready' && visible.data.products.length > 0 && <ul className={styles.suggestions} aria-label="Sugestões de produtos">{visible.data.products.map(product => {
       const price = productPrice(product);
-      return <li key={product.id}><ProductLink product={product} className={styles.suggestion} onNavigate={onNavigate}><span className={styles.thumbnail}><ProductMedia product={product}/></span><span className={styles.suggestionText}><strong>{product.name}</strong><span>{price.variable ? 'A partir de ' : ''}{formatPrice(price.minor)}</span></span></ProductLink></li>;
+      return <li key={product.id}><ProductLink product={product} className={styles.suggestion} onNavigate={() => {
+        if (query) {
+          const url = new URL(window.location.href);
+          url.search = new URLSearchParams({ q: query }).toString();
+          window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+        }
+        onNavigate?.();
+      }}><span className={styles.thumbnail}><ProductMedia product={product}/></span><span className={styles.suggestionText}><strong>{product.name}</strong><span>{price.variable ? 'A partir de ' : ''}{formatPrice(price.minor)}</span></span></ProductLink></li>;
     })}</ul>}
   </section>;
 }

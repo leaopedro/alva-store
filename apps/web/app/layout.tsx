@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
+import { storefrontBrand, storefrontBrandStyle } from '../config/storefront-brand';
 import { StorefrontShell } from '../ui/storefront-shell';
 import './globals.css';
-export const metadata: Metadata = { title: 'ALVA · Praia do Rosa — demonstração', description: 'Roupas, moda praia, pratas e acessórios. Loja de teste da ALVA Praia do Rosa; produtos, preços e imagens ilustrativos.' };
+export const metadata: Metadata = { title: storefrontBrand.metadata.title, description: storefrontBrand.metadata.description };
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="pt-BR"><body><StorefrontShell>{children}</StorefrontShell></body></html>;
+  return <html lang="pt-BR" style={storefrontBrandStyle}><body><StorefrontShell>{children}</StorefrontShell></body></html>;
 }

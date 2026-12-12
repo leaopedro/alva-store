@@ -1,22 +1,9 @@
 :root {
   color-scheme: light;
-  --background-page: #FCF8F0;
-  --background-surface: #F7F0E4;
-  --brand-coral: #D75C2F;
-  --brand-sun: #E4941B;
-  --brand-olive: #747B41;
-  --brand-ocean: #397D7D;
-  --text-primary: #47392D;
-  --text-secondary: #76695D;
-  --border-subtle: #E0D5C5;
-  --text-on-brand: #FFF8EC;
-  --background-footer: #EFE4D0;
-  --action-primary-hover: #BB4C29;
-  --font-editorial: Palatino, 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--background-page); color: var(--text-primary); font: 16px/1.6 Arial, Helvetica, sans-serif; }
+body { margin: 0; background: var(--background-page); color: var(--text-primary); font: 16px/1.6 var(--font-body); }
 button, input, select { font: inherit; }
 button, a, input, select { -webkit-tap-highlight-color: transparent; }
 button { color: inherit; }
