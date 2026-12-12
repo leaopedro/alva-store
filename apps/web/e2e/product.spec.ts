@@ -60,6 +60,7 @@ test('T12 product detail uses fixture variants, intercepted URL history, focus c
   await expect(dialog).toBeVisible();
   await page.screenshot({ path: 'apps/web/.local-evidence/t12/1440-product-overlay.png' });
   await expect(page.locator('#site-background')).toHaveJSProperty('inert', true);
+  expect(await page.getByRole('link', { name: 'Pular para o conteúdo' }).evaluate(link => (link.closest('#site-background') as HTMLElement | null)?.inert)).toBe(true);
   await expect(dialog.getByRole('button', { name: 'P', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await expect(dialog.getByRole('button', { name: 'Adicionar à sacola · indisponível na demonstração' })).toBeDisabled();
   await dialog.getByRole('button', { name: 'M', exact: true }).click();
@@ -103,7 +104,8 @@ test('T12 single-option fixture is selected on direct URLs and the detail layout
     if (width === 390) await page.screenshot({ path: 'apps/web/.local-evidence/t12/390-product-page.png', fullPage: true });
     if (width === 1440) await page.screenshot({ path: 'apps/web/.local-evidence/t13/1440-direct-product.png', fullPage: true });
   }
-  await page.goto('/produto/slug-inexistente');
+  const missingProduct = await page.goto('/produto/slug-inexistente');
+  expect(missingProduct?.status()).toBe(404);
   await expect(page.getByRole('heading', { name: 'Não encontramos esta página.' })).toBeVisible();
   await page.goto('/contato');
   await expect(page.getByRole('heading', { name: 'Contato', level: 1 })).toBeVisible();

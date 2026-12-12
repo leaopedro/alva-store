@@ -73,7 +73,7 @@ export function StorefrontShell({ children }: { children: ReactNode }) {
   }, [pathname, routeSlug, requestedSlug, productRetry]);
   const context = useMemo(() => ({ activeOverlay, openProduct, toggleMenu, closeMenu }), [activeOverlay, openProduct, toggleMenu, closeMenu]);
   return <OverlayContext.Provider value={context}>
-    <div id="site-background" data-product-overlay={activeOverlay === 'product' ? 'open' : undefined} inert={activeOverlay === 'product' ? true : undefined}><SiteHeader/>{children}<SiteFooter/></div>
+    <div id="site-background" data-product-overlay={activeOverlay === 'product' ? 'open' : undefined} inert={activeOverlay === 'product' ? true : undefined}><a className="skip-link" href="#main-content">Pular para o conteúdo</a><SiteHeader/>{children}<SiteFooter/></div>
     {activeOverlay === 'product' && requestedSlug === routeSlug && routeSlug && <ProductOverlay key={routeSlug} product={product} error={productLoadError} onRetry={() => setProductRetry(count => count + 1)}/>}
   </OverlayContext.Provider>;
 }
