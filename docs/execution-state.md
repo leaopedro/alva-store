@@ -1,6 +1,6 @@
 # ALVA execution state
 
-Activated 2026-12-10 by the user's explicit handoff execution instruction (D13). Local-only delivery; PR not consulted. Source requirements remain in the functional specification, architecture and implementation plan. This is a scheduling record, not a verification journal.
+Activated 2026-12-10 by the user's explicit handoff execution instruction (D13). Initially local-only; after the user's explicit GitHub delivery choice, draft PR #1 was opened on 2026-12-12 and remains unmerged. Source requirements remain in the functional specification, architecture and implementation plan. This is a scheduling record, not a verification journal.
 
 Initial reconciliation (historical): no application sources, Git repository, AGENTS.md, existing checks or execution evidence. Original source documents/assets preserved. Host concurrency: four including root/nested workers; reserve reviewer capacity. Root owns scheduling, shared document integration and final truthfulness. Workers own only their assigned paths; reviewer stages quiesce writers.
 
