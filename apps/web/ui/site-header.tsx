@@ -45,13 +45,13 @@ export function SiteHeader() {
         <Link className={styles.logo} href="/" aria-label={`${storefrontBrand.name} · Voltar à página inicial`} onClick={closeMenu}><Logo/></Link>
         <div className={styles.actions}>
           <Link className={styles.iconButton} href="/busca" aria-label="Pesquisar produtos" title="Pesquisar produtos" onClick={closeMenu}><Icon name="search"/></Link>
-          <button className={`${styles.iconButton} ${styles.favorite}`} type="button" disabled aria-label="Meus favoritos — indisponível na demonstração" title="Favoritos indisponíveis na demonstração"><Icon name="heart"/></button>
-          <button className={styles.iconButton} type="button" disabled aria-label="Sacola — compras indisponíveis na demonstração" title="Compras indisponíveis na demonstração"><Icon name="bag"/><span className={styles.badge} aria-hidden="true">0</span></button>
+          <button className={`${styles.iconButton} ${styles.favorite}`} type="button" disabled aria-label={`${storefrontBrand.copy.favoritesLabel} — ${storefrontBrand.copy.favoritesUnavailable}`} title={storefrontBrand.copy.favoriteActionTitle}><Icon name="heart"/></button>
+          <button className={styles.iconButton} type="button" disabled aria-label={`${storefrontBrand.copy.bagLabel} — ${storefrontBrand.copy.bagUnavailable}`} title={storefrontBrand.copy.purchasesUnavailableTitle}><Icon name="bag"/><span className={styles.badge} aria-hidden="true">0</span></button>
         </div>
       </div>
       <nav id="mobile-menu" className={styles.mobileNav} aria-label="Menu mobile" hidden={!menuOpen}>
         {links}
-        <button type="button" disabled>Meus favoritos · indisponível na demonstração</button>
+        <button type="button" disabled>{storefrontBrand.copy.mobileFavoritesUnavailable}</button>
       </nav>
     </header>
   </>;

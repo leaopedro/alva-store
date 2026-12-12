@@ -44,8 +44,8 @@ export function Newsletter() {
     <Sun className={styles.newsletterSun}/>
     <div className={styles.newsletterCopy}><p className={controls.eyebrow}>{storefrontBrand.copy.newsletterEyebrow}</p><h2 id="newsletter-title">{storefrontBrand.copy.newsletterTitle}</h2><p>{storefrontBrand.copy.newsletterDescription}</p></div>
     <form className={styles.newsletterForm} aria-describedby="newsletter-demo">
-      <fieldset disabled><legend className="sr-only">Newsletter de demonstração</legend><label className="sr-only" htmlFor="newsletter-email">Seu e-mail</label><input id="newsletter-email" type="email" placeholder="Seu e-mail" autoComplete="email"/><button type="button" className={`${controls.button} ${controls.primary}`} disabled>Quero receber</button></fieldset>
-      <p id="newsletter-demo">Demonstração · cadastro indisponível. Não envia e-mails.</p>
+      <fieldset disabled><legend className="sr-only">{storefrontBrand.copy.newsletterDemoLegend}</legend><label className="sr-only" htmlFor="newsletter-email">Seu e-mail</label><input id="newsletter-email" type="email" placeholder="Seu e-mail" autoComplete="email"/><button type="button" className={`${controls.button} ${controls.primary}`} disabled>{storefrontBrand.copy.newsletterSubmitLabel}</button></fieldset>
+      <p id="newsletter-demo">{storefrontBrand.copy.newsletterUnavailableNotice}</p>
     </form>
   </section>;
 }

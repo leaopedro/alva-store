@@ -17,6 +17,7 @@ test('T13 visual QA records the main routes and checks the source widths', async
   const routes = [
     { key: 'home', path: '/', ready: () => page.getByRole('heading', { level: 1 }) },
     { key: 'catalog', path: '/colecao', ready: () => page.getByRole('article').first() },
+    { key: 'search', path: '/busca', ready: () => page.getByRole('heading', { name: 'O que você está procurando?' }) },
     { key: 'product', path: '/produto/biquini-solar', ready: () => page.getByRole('heading', { name: 'Biquíni Solar', level: 1 }) },
     { key: 'delivery', path: '/entregas-e-trocas', ready: () => page.getByRole('heading', { name: 'Entregas e trocas' }) },
     { key: 'contact', path: '/contato', ready: () => page.getByRole('heading', { name: 'Contato' }) },
@@ -34,6 +35,7 @@ test('T13 visual QA records the main routes and checks the source widths', async
     if (route.key === 'home') {
       await expect(page.getByRole('heading', { name: `Oi, somos ${storefrontBrand.name}.` })).toBeVisible();
       await expect(page.getByRole('heading', { name: `Novidades da ${storefrontBrand.name}` })).toBeVisible();
+      await expect(page.getByText(storefrontBrand.copy.newsletterUnavailableNotice)).toBeVisible();
       const renderedTheme = await page.locator('html').evaluate(element => {
         const style = getComputedStyle(element);
         return {
@@ -45,6 +47,12 @@ test('T13 visual QA records the main routes and checks the source widths', async
       expect(renderedTheme.page).toBe(storefrontBrand.theme.colors.page);
       expect(renderedTheme.coral).toBe(storefrontBrand.theme.colors.coral);
       expect(renderedTheme.editorial).toBe(storefrontBrand.theme.typography.editorial);
+    }
+    if (route.key === 'catalog') await expect(page.getByText(storefrontBrand.copy.catalogDemoNotice)).toBeVisible();
+    if (route.key === 'search') await expect(page.getByText(storefrontBrand.copy.searchDemoNotice)).toBeVisible();
+    if (route.key === 'product') {
+      await expect(page.getByText(storefrontBrand.copy.productDemoNotice)).toBeVisible();
+      await expect(page.getByRole('button', { name: storefrontBrand.copy.productAddToBagUnavailable })).toBeDisabled();
     }
     const images = await page.locator('main img').all();
     for (const image of images) {

@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useState } from 'react';
 import type { Product } from '@alva/contracts';
 import controls from '../../ui/controls.module.css';
+import { storefrontBrand } from '../../config/storefront-brand';
 import { categoryLabels, formatPrice, permittedCatalogMedia } from '../catalog/presentation';
 import styles from './product-detail.module.css';
 
@@ -27,8 +28,8 @@ export function ProductDetail({ product }: { product: Product }) {
           return <button key={variant.id} type="button" className={styles.option} aria-pressed={selected === variant.id} disabled={!available} onClick={() => setSelected(variant.id)}>{optionText(variant)}{!available ? ' · indisponível' : ''}</button>;
         })}</div>
         <p className={styles.availability} role="status">{product.variants.every(variant => variant.availability === 'unavailable') ? 'Produto indisponível no momento.' : selected && !selectedVariant ? 'Esta opção está indisponível. Escolha outra opção.' : !selected ? 'Escolha uma opção disponível para continuar.' : 'Opção disponível.'}</p>
-        <div className={styles.actions}><button className={`${controls.button} ${controls.primary}`} type="button" disabled aria-describedby="demo-note">Adicionar à sacola · indisponível na demonstração</button><button className={`${controls.button} ${controls.secondary}`} type="button" disabled aria-label="Favoritos indisponíveis na demonstração">♡</button></div>
-        <p className={styles.demo} id="demo-note">Loja de teste · Produtos e preços ilustrativos. Compras e favoritos estão indisponíveis.</p>
+        <div className={styles.actions}><button className={`${controls.button} ${controls.primary}`} type="button" disabled aria-describedby="demo-note">{storefrontBrand.copy.productAddToBagUnavailable}</button><button className={`${controls.button} ${controls.secondary}`} type="button" disabled aria-label={storefrontBrand.copy.productFavoritesUnavailable}>♡</button></div>
+        <p className={styles.demo} id="demo-note">{storefrontBrand.copy.productDemoNotice}</p>
       </section>
     </div>
   </main>;

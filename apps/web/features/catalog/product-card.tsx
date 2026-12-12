@@ -5,6 +5,7 @@ import { categoryLabels, formatPrice, productPrice, validSwatch } from './presen
 import { ProductLink } from './product-link';
 import { ProductMedia } from './product-media';
 import styles from './catalog.module.css';
+import { storefrontBrand } from '../../config/storefront-brand';
 
 export function ProductCard({ product }: { product: Product }) {
   const price = productPrice(product);
@@ -13,7 +14,7 @@ export function ProductCard({ product }: { product: Product }) {
     <div className={styles.photo}>
       <ProductLink product={product} className={styles.photoLink} label={`Ver ${product.name}`}><ProductMedia product={product}/></ProductLink>
       {product.tags[0] && <span className={styles.tag}>{product.tags[0]}</span>}
-      <button type="button" className={styles.heart} disabled aria-label={`Favoritar ${product.name} — indisponível na demonstração`} title="Favoritos indisponíveis na demonstração"><Icon name="heart"/></button>
+      <button type="button" className={styles.heart} disabled aria-label={storefrontBrand.copy.favoriteActionUnavailable(product.name)} title={storefrontBrand.copy.favoriteActionTitle}><Icon name="heart"/></button>
     </div>
     <div className={styles.productTitle}><h3><ProductLink product={product}>{product.name}</ProductLink></h3><p className={styles.price}>{price.variable && <span>A partir de </span>}{formatPrice(price.minor)}</p></div>
     <p className={styles.category}>{categoryLabels[product.category]}</p>

@@ -11,6 +11,7 @@ import { catalogHref, defaultCatalogQuery } from './query';
 import { CatalogSkeleton } from './catalog-loading';
 import type { CatalogResult } from './types';
 import { CatalogRetry } from './catalog-retry';
+import { storefrontBrand } from '../../config/storefront-brand';
 import styles from './catalog.module.css';
 
 export function Catalog({ query, result, base = '/colecao' }: { query: CatalogQuery; result: CatalogResult; base?: '/' | '/colecao' }) {
@@ -27,7 +28,7 @@ export function Catalog({ query, result, base = '/colecao' }: { query: CatalogQu
   }
   const allCategories = [{ value: 'tudo' as const, label: 'Tudo' }, ...categories];
   return <div>
-    <p className={styles.demo}>Ambiente de demonstração. Produtos e preços ilustrativos.</p>
+    <p className={styles.demo}>{storefrontBrand.copy.catalogDemoNotice}</p>
     <div className={styles.toolbar}>
       <nav aria-label="Filtrar por categoria" className={styles.filters}>{allCategories.map(category => {
         const next = { ...currentQuery, categoria: category.value };

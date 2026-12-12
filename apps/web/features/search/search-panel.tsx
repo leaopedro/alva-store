@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CatalogResponseSchema, type CatalogResponse } from '@alva/contracts';
+import { storefrontBrand } from '../../config/storefront-brand';
 import controls from '../../ui/controls.module.css';
 import { ProductLink } from '../catalog/product-link';
 import { ProductMedia } from '../catalog/product-media';
@@ -81,7 +82,7 @@ export function SearchPanel({ initialQuery = '', autoFocus = true, onNavigate, h
   return <section className={styles.panel} aria-labelledby={titleId || `${inputId}-title`}>
     <p className={controls.eyebrow}>BUSCA</p>
     <Title id={titleId || `${inputId}-title`} className={styles.title}>O que você está procurando?</Title>
-    <p className={styles.demo}>Produtos e preços ilustrativos.</p>
+    <p className={styles.demo}>{storefrontBrand.copy.searchDemoNotice}</p>
     <form className={styles.form} onSubmit={event => {
       event.preventDefault();
       if (blockedUntil.current > Date.now()) { setState({ kind: 'error', query, retryAt: blockedUntil.current }); return; }
