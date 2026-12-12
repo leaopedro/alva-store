@@ -14,6 +14,10 @@ describe('storefront brand configuration', () => {
     expect(storefrontBrandStyle['--background-page']).toBe(storefrontBrand.theme.colors.page);
     expect(storefrontBrandStyle['--brand-coral']).toBe(storefrontBrand.theme.colors.coral);
     expect(storefrontBrandStyle['--brand-olive']).toBe(storefrontBrand.theme.colors.olive);
+    const normalizedOverlayText = storefrontBrand.theme.colors.overlayText.replace('#', '');
+    const overlayRgb = Number.parseInt(normalizedOverlayText, 16);
+    const expectedOverlayLabelBackground = `rgba(${(overlayRgb >> 16) & 255}, ${(overlayRgb >> 8) & 255}, ${overlayRgb & 255}, .72)`;
+    expect(storefrontBrandStyle['--overlay-label-background']).toBe(expectedOverlayLabelBackground);
     expect(storefrontBrandStyle['--font-body']).toBe(storefrontBrand.theme.typography.body);
     expect(storefrontBrandStyle['--font-editorial']).toBe(storefrontBrand.theme.typography.editorial);
   });

@@ -4,7 +4,7 @@ The storefront's editable identity lives in [`apps/web/config/storefront-brand.t
 
 - `name`, `location`, and `tagline` supply the shared header/footer, information pages, contact copy, metadata, and accessible logo labels.
 - `logo.src`, `logo.width`, and `logo.height` select the replacement logo in `apps/web/public/brand/`; update `logo.alt` only if the computed name/location is not an accurate description. `assets.campaign` and `assets.storefront` hold the editorial image paths, descriptions, and dimensions.
-- `theme.colors` and `theme.typography` feed the CSS custom properties used by the storefront components. Keep text/brand contrast readable when changing the palette.
+- `theme.colors` and `theme.typography` feed the CSS custom properties used by the storefront components, including campaign/editorial overlays. Keep text/brand contrast readable when changing the palette.
 - `copy` holds the campaign, about, newsletter, and demo wording. Update brand-specific copy here when the store, locale, or tone changes.
 
 `apps/web/app/globals.css` and component CSS consume these properties rather than carrying their own palette/font choices. Replace the logo asset when changing identity; the current `alva.svg` is a fixed ALVA wordmark, so changing only the text value does not redraw the logo.

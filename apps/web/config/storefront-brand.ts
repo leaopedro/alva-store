@@ -101,6 +101,7 @@ export const storefrontBrandStyle = {
   '--action-primary-hover': storefrontBrand.theme.colors.primaryHover,
   '--product-placeholder': storefrontBrand.theme.colors.productPlaceholder,
   '--overlay-text': storefrontBrand.theme.colors.overlayText,
+  '--overlay-label-background': `rgba(${hexToRgb(storefrontBrand.theme.colors.overlayText)}, .72)`,
   '--overlay-backdrop': `rgba(${hexToRgb(storefrontBrand.theme.colors.overlayText)}, .48)`,
   '--overlay-shadow': `0 16px 60px rgba(${hexToRgb(storefrontBrand.theme.colors.overlayText)}, .22)`,
   '--hero-shade-desktop': `linear-gradient(90deg, rgba(${hexToRgb(storefrontBrand.theme.colors.overlayText)}, .48), rgba(${hexToRgb(storefrontBrand.theme.colors.overlayText)}, .12) 55%, transparent 80%)`,
