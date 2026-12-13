@@ -44,11 +44,15 @@ function BagItems({ onClose, added = false }: { onClose?: () => void; added?: bo
   const view = bag.cart;
   const [announcement, setAnnouncement] = useState('');
   useEffect(() => {
-    if (added) setAnnouncement('Adicionado à sacola.');
+    if (!added) return;
+    setAnnouncement('Adicionado à sacola.');
+    const timeout = setTimeout(() => setAnnouncement(''), 3000);
+    return () => clearTimeout(timeout);
   }, [added]);
+  const message = view?.lines.length ? announcement : '';
   return <div className={styles.items}>
     <p className={styles.notice}>{storefrontBrand.copy.bagDemoNotice}</p>
-    <p role="status" className={announcement ? styles.notice : 'sr-only'}>{announcement}</p>
+    <p role="status" className={message ? styles.notice : 'sr-only'}>{message}</p>
     <BagFeedback/>
     {view?.requiresReview && <p role="status" className={styles.notice}>Revise os itens e valores da sacola antes de continuar.</p>}
     {view?.lines.length ? <ul className={styles.lines} aria-label="Itens da sacola" aria-busy={bag.working}>

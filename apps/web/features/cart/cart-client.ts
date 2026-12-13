@@ -417,7 +417,7 @@ export class CartClient {
 
   async discardSession() {
     return this.withLock(async () => {
-      if (this.snapshot.cart?.locked || !canDiscardSession(this.snapshot.issue)) return false;
+      if (!canDiscardSession(this.snapshot.issue)) return false;
       const state = this.state();
       if (state?.intent) return false;
       const sameGeneration = () => this.active && this.state()?.generation === state?.generation;

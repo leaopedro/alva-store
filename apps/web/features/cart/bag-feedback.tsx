@@ -36,10 +36,11 @@ export function BagFeedback() {
   if (bag.loading || bag.working) {
     return <p role="status" className={styles.notice}>{bag.loading ? 'Carregando sua sacola…' : 'Atualizando sua sacola…'}</p>;
   }
-  const locked = bag.cart?.locked === true || bag.issue === 'cart_locked';
+  const staleSession = canDiscardSession(bag.issue);
+  const locked = !staleSession && (bag.cart?.locked === true || bag.issue === 'cart_locked');
   const issue = bag.issue ?? (locked ? 'cart_locked' : undefined);
   if (!issue) return null;
-  const canDiscard = !bag.pending && !locked && canDiscardSession(issue);
+  const canDiscard = !bag.pending && staleSession;
   return <div className={styles.recovery}>
     <p role="alert">{bagIssueMessage(issue)}</p>
     {locked && issue !== 'cart_locked' && <p>{bagIssueMessage('cart_locked')}</p>}

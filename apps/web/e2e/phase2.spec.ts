@@ -562,6 +562,11 @@ test('E2E-24: keyboard bag focus returns to quick detail and to a visible trigge
   await page.setViewportSize({ width: 1200, height: 844 });
   await page.keyboard.press('Escape');
   await expect(page.getByRole('link', { name: 'Sacola (1)', exact: true })).toBeFocused();
+  await addSolar(page);
+  await expect(drawer(page).getByText('Adicionado à sacola.', { exact: true })).toBeVisible();
+  await drawer(page).getByRole('button', { name: 'Remover' }).click();
+  await expect(drawer(page).getByRole('heading', { name: 'Sua sacola está vazia.' })).toBeVisible();
+  await expect(drawer(page).getByText('Adicionado à sacola.', { exact: true })).toHaveCount(0);
 });
 
 test('T22 cart-locked fixture: consulting and reloading preserve the canonical edit restriction', async ({ page }) => {
@@ -575,4 +580,13 @@ test('T22 cart-locked fixture: consulting and reloading preserve the canonical e
   await expect(page.getByText('Sua sacola está bloqueada no momento.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Aumentar Biquíni Solar' })).toBeDisabled();
   expect((await read(page.context())).locked).toBe(true);
+  await expect(page.getByRole('button', { name: 'Descartar sessão de demonstração' })).toHaveCount(0);
+  const session = (await page.context().cookies(origin)).find(cookie => cookie.name === CART_COOKIE_NAME);
+  if (!session) throw new Error('Expected the locked fixture session to have a cookie.');
+  await page.context().addCookies([{ ...session, value: session.value.slice(0, 36) }]);
+  await page.getByRole('button', { name: 'Consultar sacola' }).click();
+  await expect(page.getByText('Não foi possível validar a sessão da sacola.')).toBeVisible();
+  await page.getByRole('button', { name: 'Descartar sessão de demonstração' }).click();
+  await expect(page.getByRole('heading', { name: 'Sua sacola está vazia.' })).toBeVisible();
+  expect((await read(page.context())).context).toBe(null);
 });
