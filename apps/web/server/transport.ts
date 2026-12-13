@@ -1,14 +1,14 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
 import type { z } from 'zod';
-import { ErrorResponseSchema } from '@alva/contracts';
+import { CART_COOKIE_NAME, ErrorResponseSchema } from '@alva/contracts';
 import type { WebConfig } from './config';
 
 export const PRIVATE_CACHE = 'private, no-store';
 export class RequestBodyError extends Error {
   constructor(readonly status: 400 | 413, readonly code: 'invalid_request' | 'too_large') { super(code); }
 }
-export function unavailable(status = 503, code: 'unavailable' | 'forbidden' | 'invalid_request' | 'too_large' | 'timeout' = 'unavailable') {
+export function unavailable(status = 503, code: 'unavailable' | 'forbidden' | 'invalid_request' | 'too_large' | 'timeout' | 'cart_invalid' = 'unavailable') {
   return Response.json({ error: { code, message: 'Não foi possível carregar agora.', reference: randomUUID() } }, { status, headers: { 'Cache-Control': PRIVATE_CACHE } });
 }
 async function limitedText(body: ReadableStream<Uint8Array> | null, limit: number): Promise<string> {
@@ -24,9 +24,19 @@ export async function requestBody(request: Request, schema: z.ZodType) {
   catch (error) { if (error instanceof RequestBodyError) throw error; throw new RequestBodyError(400, 'invalid_request'); }
   return schema.safeParse(value);
 }
-export async function callApi(config: WebConfig, input: { path: string; method: 'GET' | 'POST' | 'PUT'; readScope: boolean; body?: unknown; schema?: z.ZodType }) {
+function isCartSetCookie(value: string) {
+  if (value.length > 4096) return false;
+  const [cookie, ...attributes] = value.split(';').map(part => part.trim());
+  if (!cookie?.startsWith(`${CART_COOKIE_NAME}=`) || !/^[A-Za-z0-9_.-]+$/.test(cookie.slice(CART_COOKIE_NAME.length + 1))) return false;
+  const flags = new Set(attributes.map(part => part.toLowerCase()));
+  if (flags.size !== attributes.length || !['path=/', 'secure', 'httponly', 'samesite=lax'].every(flag => flags.has(flag))) return false;
+  const maxAge = [...flags].filter(flag => /^max-age=[1-9]\d{0,7}$/.test(flag));
+  return maxAge.length === 1 && flags.size === 5;
+}
+export async function callApi(config: WebConfig, input: { path: string; method: 'GET' | 'POST' | 'PUT'; readScope: boolean; body?: unknown; schema?: z.ZodType; cartCookie?: string; setsCartCookie?: boolean }) {
   // Paths originate only from explicit route mappings, never arbitrary browser URLs.
   const headers = new Headers({ authorization: `Bearer ${input.readScope ? config.ALVA_SERVICE_READ_TOKEN : config.ALVA_SERVICE_OPERATIONS_TOKEN}`, accept: 'application/json', 'x-alva-contract-version': 'v1' });
+  if (input.cartCookie !== undefined) headers.set('cookie', input.cartCookie);
   if (input.body !== undefined) { headers.set('content-type', 'application/json'); headers.set('x-alva-origin', config.ALVA_PUBLIC_ORIGIN); headers.set('x-alva-fetch-site', 'same-origin'); }
   try {
     const response = await fetch(new URL(input.path, config.ALVA_API_URL), { method: input.method, headers, body: input.body === undefined ? undefined : JSON.stringify(input.body), redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(12000) });
@@ -34,9 +44,16 @@ export async function callApi(config: WebConfig, input: { path: string; method: 
     const json: unknown = JSON.parse(await limitedText(response.body, 1048576));
     if (response.status === 200 && input.schema) {
       const parsed = input.schema.safeParse(json); if (!parsed.success) return unavailable();
-      return Response.json(parsed.data, { headers: { 'Cache-Control': PRIVATE_CACHE } });
+      const headers = new Headers({ 'Cache-Control': PRIVATE_CACHE });
+      if (input.setsCartCookie) {
+        const candidates = response.headers.getSetCookie().filter(value => value.startsWith(`${CART_COOKIE_NAME}=`));
+        const [cookie] = candidates;
+        if (candidates.length !== 1 || !cookie || !isCartSetCookie(cookie)) return unavailable();
+        headers.append('Set-Cookie', cookie);
+      }
+      return Response.json(parsed.data, { headers });
     }
-    if ([400, 401, 403, 404, 413, 429, 503, 504].includes(response.status)) {
+    if ([400, 401, 403, 404, 409, 413, 429, 503, 504].includes(response.status)) {
       const error = ErrorResponseSchema.safeParse(json);
       if (error.success) {
         const headers = new Headers({ 'Cache-Control': PRIVATE_CACHE });

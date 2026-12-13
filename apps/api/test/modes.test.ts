@@ -4,13 +4,15 @@ import { buildApp } from '../src/app.js';
 import { createFixtureAdapter } from '../src/commerce/fixtures.js';
 import { selectCommerceAdapter } from '../src/commerce/select-adapter.js';
 
-const values = { ALVA_DEPLOYMENT_ENV: 'test', ALVA_COMMERCE_MODE: 'fixture', ALVA_PUBLIC_ORIGIN: 'https://alva.test', ALVA_SERVICE_READ_TOKEN: 'r'.repeat(32), ALVA_SERVICE_OPERATIONS_TOKEN: 'o'.repeat(32), PORT: '4100' } as NodeJS.ProcessEnv;
+const values = { ALVA_DEPLOYMENT_ENV: 'test', ALVA_COMMERCE_MODE: 'fixture', ALVA_PUBLIC_ORIGIN: 'https://alva.test', ALVA_SERVICE_READ_TOKEN: 'r'.repeat(32), ALVA_SERVICE_OPERATIONS_TOKEN: 'o'.repeat(32), ALVA_CART_COOKIE_KEY: 'a'.repeat(64), ALVA_CART_REVIEW_KEY: 'b'.repeat(64), PORT: '4100' } as NodeJS.ProcessEnv;
 
 describe('mode isolation and API boundary', () => {
   it('fails closed for production fixture and unqualified live modes', () => {
     expect(() => selectCommerceAdapter({ ...loadConfig(values), ALVA_DEPLOYMENT_ENV: 'production' }, 'normal')).toThrow();
     expect(() => selectCommerceAdapter({ ...loadConfig(values), ALVA_COMMERCE_MODE: 'live' }, 'normal')).toThrow();
     expect(() => loadConfig({ ...values, ALVA_DEPLOYMENT_ENV: 'production', ALVA_COMMERCE_MODE: 'fixture' })).toThrow();
+    expect(() => loadConfig({ ...values, ALVA_CART_COOKIE_KEY: undefined })).toThrow();
+    expect(() => loadConfig({ ...values, ALVA_CART_COOKIE_KEY: values.ALVA_CART_REVIEW_KEY })).toThrow();
   });
   it('does not initiate checkout or newsletter in the foundation', async () => {
     const app = buildApp(loadConfig(values), createFixtureAdapter());

@@ -6,6 +6,7 @@ import type { Product } from '@alva/contracts';
 import { SiteHeader } from './site-header';
 import { SiteFooter } from './site-footer';
 import { ProductOverlay } from '../features/product/product-overlay';
+import { BagDrawer } from '../features/cart/bag';
 import { OverlayContext, type OverlayKind } from './overlay-context';
 import { ShopStateProvider } from './shop-state';
 
@@ -15,14 +16,35 @@ export function StorefrontShell({ children }: { children: ReactNode }) {
   const [product, setProduct] = useState<Product | null>(null);
   const [productLoadError, setProductLoadError] = useState(false);
   const [productRetry, setProductRetry] = useState(0);
-  const [activeOverlay, setActiveOverlay] = useState<OverlayKind>(null);
+  const [activeOverlay, setActiveOverlay] = useState<Exclude<OverlayKind, 'bag'>>(null);
+  const [bagOpen, setBagOpen] = useState(false);
+  const bagHistoryOpen = useRef(false);
+  const bagClosing = useRef(false);
+  const bagTrigger = useRef<HTMLElement | null>(null);
   const returnFocusSlug = useRef<string | null>(null);
   const previousPath = useRef(pathname);
   const lastOverlaySlug = useRef<string | null>(null);
   const lastProduct = useRef<Product | null>(null);
   const popNavigation = useRef(false);
   useEffect(() => {
-    const markPop = () => { popNavigation.current = true; };
+    function markPop(event: PopStateEvent) {
+      const open = event.state?.alvaBag === true;
+      if (!open && bagHistoryOpen.current) {
+        const trigger = bagTrigger.current;
+        requestAnimationFrame(() => {
+          const focusTarget = trigger?.isConnected && !trigger.closest('[hidden], [inert]')
+            ? trigger
+            : document.querySelector<HTMLElement>('[data-bag-trigger]');
+          focusTarget?.focus({ preventScroll: true });
+        });
+      }
+      bagHistoryOpen.current = open;
+      bagClosing.current = false;
+      setBagOpen(open);
+      popNavigation.current = true;
+    }
+    bagHistoryOpen.current = window.history.state?.alvaBag === true;
+    setBagOpen(bagHistoryOpen.current);
     window.addEventListener('popstate', markPop);
     return () => window.removeEventListener('popstate', markPop);
   }, []);
@@ -36,6 +58,20 @@ export function StorefrontShell({ children }: { children: ReactNode }) {
   }, []);
   const toggleMenu = useCallback(() => setActiveOverlay(current => current === 'menu' ? null : 'menu'), []);
   const closeMenu = useCallback(() => setActiveOverlay(current => current === 'menu' ? null : current), []);
+  const openBag = useCallback((trigger?: HTMLElement) => {
+    if (bagHistoryOpen.current) return;
+    bagTrigger.current = trigger ?? null;
+    window.history.pushState({ alvaBag: true }, '', window.location.href);
+    bagHistoryOpen.current = true;
+    setBagOpen(true);
+    closeMenu();
+  }, [closeMenu]);
+  const closeBag = useCallback(() => {
+    if (bagHistoryOpen.current && !bagClosing.current) {
+      bagClosing.current = true;
+      window.history.back();
+    }
+  }, []);
   useEffect(() => {
     const cameFromPop = popNavigation.current;
     popNavigation.current = false;
@@ -72,9 +108,10 @@ export function StorefrontShell({ children }: { children: ReactNode }) {
     }).then(value => { if (active) { lastProduct.current = value; setProduct(value); } }).catch(() => { if (active) setProductLoadError(true); });
     return () => { active = false; };
   }, [pathname, routeSlug, requestedSlug, productRetry]);
-  const context = useMemo(() => ({ activeOverlay, openProduct, toggleMenu, closeMenu }), [activeOverlay, openProduct, toggleMenu, closeMenu]);
+  const context = useMemo(() => ({ activeOverlay: bagOpen ? 'bag' as const : activeOverlay, openProduct, openBag, toggleMenu, closeMenu }), [activeOverlay, bagOpen, openProduct, openBag, toggleMenu, closeMenu]);
   return <ShopStateProvider><OverlayContext.Provider value={context}>
-    <div id="site-background" data-product-overlay={activeOverlay === 'product' ? 'open' : undefined} inert={activeOverlay === 'product' ? true : undefined}><a className="skip-link" href="#main-content">Pular para o conteúdo</a><SiteHeader/>{children}<SiteFooter/></div>
-    {activeOverlay === 'product' && requestedSlug === routeSlug && routeSlug && <ProductOverlay key={routeSlug} product={product} error={productLoadError} onRetry={() => setProductRetry(count => count + 1)}/>}
+    <div id="site-background" data-product-overlay={activeOverlay === 'product' ? 'open' : undefined} inert={activeOverlay === 'product' || bagOpen}><a className="skip-link" href="#main-content">Pular para o conteúdo</a><SiteHeader/>{children}<SiteFooter/></div>
+    {activeOverlay === 'product' && requestedSlug === routeSlug && routeSlug && <ProductOverlay key={routeSlug} product={product} error={productLoadError} suspended={bagOpen} onRetry={() => setProductRetry(count => count + 1)}/>}
+    {bagOpen && <BagDrawer onClose={closeBag}/>}
   </OverlayContext.Provider></ShopStateProvider>;
 }
