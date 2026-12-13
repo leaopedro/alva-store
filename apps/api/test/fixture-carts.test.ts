@@ -171,7 +171,29 @@ describe('fixture cart API', () => {
     expect(locked.statusCode).toBe(409);
     expect(locked.json().error.code).toBe('cart_locked');
     expect(locked.headers['set-cookie']).toBeUndefined();
-    expect((await read(app, cookie)).json()).toMatchObject({ units: 1, revision: 1 });
+    expect((await read(app, cookie)).json()).toMatchObject({ units: 1, revision: 1, locked: true });
+  });
+
+  it('discards only stale fixture cookies by explicit, authenticated request', async () => {
+    const app = fixture('cart-locked');
+    const { cookie } = await create(app);
+    const discard = (cookie?: string) => app.inject({
+      method: 'POST', url: `${cartPath}/recovery`, headers: cookie ? { ...writeHeaders, cookie } : writeHeaders, payload: {},
+    });
+    for (const validOrAbsent of [cookie, undefined]) {
+      const refused = await discard(validOrAbsent);
+      expect(refused.statusCode).toBe(409);
+      expect(refused.headers['set-cookie']).toBeUndefined();
+    }
+    const stale = await discard(cookie.slice(0, -10));
+    expect(stale.statusCode).toBe(200);
+    expect(stale.headers['set-cookie']).toBe(`${CART_COOKIE_NAME}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax`);
+    expect(stale.headers['cache-control']).toBe('private, no-store');
+    expect(stale.json()).toMatchObject({ context: null, units: 0 });
+    const noAuth = await app.inject({ method: 'POST', url: `${cartPath}/recovery`, headers: { cookie: cookie.slice(0, -10) }, payload: {} });
+    expect(noAuth.statusCode).toBe(401);
+    expect(noAuth.headers['set-cookie']).toBeUndefined();
+    expect((await read(app, cookie)).json()).toMatchObject({ units: 1, locked: true });
   });
 
   it('presents canonical price and availability changes and requires review before an old snapshot can mutate', async () => {

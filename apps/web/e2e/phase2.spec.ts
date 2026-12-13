@@ -468,3 +468,111 @@ test('T22: a delayed write acknowledgement cannot confirm a displaced cart', asy
     await replacement.close();
   }
 });
+
+test('T22: a delayed recovery receipt cannot clear the pending intent after cookie-only loss', async ({ page, context }) => {
+  await addSolar(page);
+  await page.route('**/api/cart/lines/*', async route => {
+    const response = await route.fetch();
+    expect(response.status()).toBe(200);
+    await route.abort();
+  }, { times: 1 });
+  await drawer(page).getByRole('button', { name: 'Aumentar Biquíni Solar' }).click();
+  await expect(drawer(page).getByText('Não foi possível confirmar a alteração.')).toBeVisible();
+  expect((await read(context)).units).toBe(2);
+
+  let release!: () => void;
+  let arrived!: () => void;
+  const held = new Promise<void>(resolve => { arrived = resolve; });
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/cart', async route => {
+    const response = await route.fetch();
+    arrived();
+    await gate;
+    await route.fulfill({ response });
+  }, { times: 1 });
+  await drawer(page).getByRole('button', { name: 'Consultar sacola' }).click();
+  await held;
+  let freshRead;
+  try {
+    await context.clearCookies({ name: CART_COOKIE_NAME });
+    freshRead = page.waitForResponse(async response =>
+      response.url() === cartUrl && response.request().method() === 'GET'
+      && (await response.json()).context === null);
+  } finally {
+    release();
+  }
+  await freshRead;
+  await expect(drawer(page).getByText('Não foi possível confirmar a alteração.')).toBeVisible();
+  await expect(drawer(page).getByRole('heading', { name: 'Sua sacola (1)' })).toBeVisible();
+  await expect(drawer(page).getByRole('button', { name: 'Descartar sessão de demonstração' })).toHaveCount(0);
+  expect(await page.evaluate(key => Boolean(JSON.parse(localStorage.getItem(key) ?? '{}').intent), pendingKey)).toBe(true);
+});
+
+test('T22: explicit fixture recovery expires the stale cookie and requires a later add for creation', async ({ page, context }) => {
+  await addSolar(page);
+  const stale = (await context.cookies(origin)).find(cookie => cookie.name === CART_COOKIE_NAME);
+  if (!stale) throw new Error('Fixture cart cookie missing.');
+  await context.addCookies([{ ...stale, value: stale.value.slice(0, 36) }]);
+  await page.goto('/sacola');
+  await expect(page.getByText('Não foi possível validar a sessão da sacola.')).toBeVisible();
+  expect((await context.request.get(cartUrl)).status()).toBe(409);
+  await page.getByRole('button', { name: 'Consultar sacola' }).click();
+  await expect(page.getByText('Não foi possível validar a sessão da sacola.')).toBeVisible();
+  const discard = page.waitForResponse(response => response.url() === `${cartUrl}/recovery` && response.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Descartar sessão de demonstração' }).click();
+  const expired = await discard;
+  expect(expired.status()).toBe(200);
+  expect(expired.headers()['cache-control']).toBe('private, no-store');
+  await expect(page.getByRole('heading', { name: 'Sua sacola está vazia.' })).toBeVisible();
+  expect((await read(context)).context).toBe(null);
+  expect((await context.cookies(origin)).some(cookie => cookie.name === CART_COOKIE_NAME)).toBe(false);
+  await addSolar(page, 'G');
+  expect((await read(context)).lines.map(line => [line.variantId, line.quantity])).toEqual([[solarG, 1]]);
+});
+
+test('E2E-24: keyboard bag focus returns to quick detail and to a visible trigger across the mobile breakpoint', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/colecao?q=solar');
+  await page.getByRole('article').getByRole('link', { name: 'Ver produto' }).click();
+  const detail = page.getByRole('dialog', { name: 'Detalhe do produto Biquíni Solar' });
+  await detail.getByRole('button', { name: 'M', exact: true }).click();
+  const quickAdd = detail.getByRole('button', { name: 'Adicionar à sacola' });
+  await quickAdd.focus();
+  await page.keyboard.press('Enter');
+  await expect(drawer(page).getByText('Adicionado à sacola.', { exact: true })).toBeVisible();
+  const close = drawer(page).getByRole('button', { name: 'Fechar sacola' });
+  const continueShopping = drawer(page).getByRole('button', { name: 'Continuar comprando' });
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(continueShopping).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(close).toBeFocused();
+  await page.setViewportSize({ width: 600, height: 844 });
+  expect(await drawer(page).evaluate(element => element.clientWidth)).toBe(600);
+  await page.keyboard.press('Escape');
+  await expect(quickAdd).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Abrir menu' }).click();
+  const menuBag = page.getByRole('navigation', { name: 'Menu mobile' }).getByRole('link', { name: 'Minha sacola (1)' });
+  await menuBag.focus();
+  await page.keyboard.press('Enter');
+  await expect(drawer(page)).toBeVisible();
+  await page.setViewportSize({ width: 1200, height: 844 });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('link', { name: 'Sacola (1)', exact: true })).toBeFocused();
+});
+
+test('T22 cart-locked fixture: consulting and reloading preserve the canonical edit restriction', async ({ page }) => {
+  test.skip(process.env.ALVA_FIXTURE_SCENARIO !== 'cart-locked', 'Use the explicit cart-locked fixture scenario.');
+  await addSolar(page);
+  await expect(drawer(page).getByText('Sua sacola está bloqueada no momento.')).toBeVisible();
+  await expect(drawer(page).getByRole('button', { name: 'Remover' })).toBeDisabled();
+  await drawer(page).getByRole('button', { name: 'Consultar sacola' }).click();
+  await expect(drawer(page).getByRole('button', { name: 'Remover' })).toBeDisabled();
+  await page.goto('/sacola');
+  await expect(page.getByText('Sua sacola está bloqueada no momento.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Aumentar Biquíni Solar' })).toBeDisabled();
+  expect((await read(page.context())).locked).toBe(true);
+});

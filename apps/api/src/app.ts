@@ -1,6 +1,6 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import Fastify, { type FastifyReply } from 'fastify';
-import { AddCartLineSchema, CartViewSchema, CatalogQuerySchema, CatalogResponseSchema, CheckoutRequestSchema, CONTRACT_VERSION, CreateCartSchema, LineRefSchema, NewsletterRequestSchema, ProductSchema, SetCartQuantitySchema, SlugSchema, type ApiError } from '@alva/contracts';
+import { AddCartLineSchema, CartViewSchema, CatalogQuerySchema, CatalogResponseSchema, CheckoutRequestSchema, CONTRACT_VERSION, CreateCartSchema, LineRefSchema, NewsletterRequestSchema, ProductSchema, RecoverFixtureCartSchema, SetCartQuantitySchema, SlugSchema, type ApiError } from '@alva/contracts';
 import type { ApiConfig } from './config.js';
 import type { CommerceAdapter } from './commerce/adapter.js';
 import { CommerceRateLimitedError, unavailableAdapter } from './commerce/adapter.js';
@@ -67,6 +67,12 @@ export function buildApp(config: ApiConfig, adapter: CommerceAdapter = unavailab
       if (!target.success) return errorResponse(reply, 400, 'invalid_request');
       if (!carts) return disabled();
       return carts.add(request.headers.cookie, target.data);
+    });
+    internal.post('/cart/recovery', async (request, reply) => {
+      if (!RecoverFixtureCartSchema.safeParse(request.body).success) return errorResponse(reply, 400, 'invalid_request');
+      if (!carts) return disabled();
+      const { result, setCookie } = await carts.discardStaleSession(request.headers.cookie);
+      return reply.header('Set-Cookie', setCookie).send(result);
     });
     internal.put<{ Params: { lineRef: string } }>('/cart/lines/:lineRef', async (request, reply) => {
       const line = LineRefSchema.safeParse(request.params.lineRef);

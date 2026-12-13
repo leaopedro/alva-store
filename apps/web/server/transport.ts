@@ -24,16 +24,21 @@ export async function requestBody(request: Request, schema: z.ZodType) {
   catch (error) { if (error instanceof RequestBodyError) throw error; throw new RequestBodyError(400, 'invalid_request'); }
   return schema.safeParse(value);
 }
-function isCartSetCookie(value: string) {
+type CartCookieAction = 'issue' | 'expire';
+
+function isCartSetCookie(value: string, action: CartCookieAction) {
   if (value.length > 4096) return false;
   const [cookie, ...attributes] = value.split(';').map(part => part.trim());
-  if (!cookie?.startsWith(`${CART_COOKIE_NAME}=`) || !/^[A-Za-z0-9_.-]+$/.test(cookie.slice(CART_COOKIE_NAME.length + 1))) return false;
+  if (!cookie?.startsWith(`${CART_COOKIE_NAME}=`)) return false;
+  const envelope = cookie.slice(CART_COOKIE_NAME.length + 1);
+  if (action === 'expire' ? envelope !== '' : !/^[A-Za-z0-9_.-]+$/.test(envelope)) return false;
   const flags = new Set(attributes.map(part => part.toLowerCase()));
   if (flags.size !== attributes.length || !['path=/', 'secure', 'httponly', 'samesite=lax'].every(flag => flags.has(flag))) return false;
-  const maxAge = [...flags].filter(flag => /^max-age=[1-9]\d{0,7}$/.test(flag));
+  const agePattern = action === 'expire' ? /^max-age=0$/ : /^max-age=[1-9]\d{0,7}$/;
+  const maxAge = [...flags].filter(flag => agePattern.test(flag));
   return maxAge.length === 1 && flags.size === 5;
 }
-export async function callApi(config: WebConfig, input: { path: string; method: 'GET' | 'POST' | 'PUT'; readScope: boolean; body?: unknown; schema?: z.ZodType; cartCookie?: string; setsCartCookie?: boolean }) {
+export async function callApi(config: WebConfig, input: { path: string; method: 'GET' | 'POST' | 'PUT'; readScope: boolean; body?: unknown; schema?: z.ZodType; cartCookie?: string; cartCookieAction?: CartCookieAction }) {
   // Paths originate only from explicit route mappings, never arbitrary browser URLs.
   const headers = new Headers({ authorization: `Bearer ${input.readScope ? config.ALVA_SERVICE_READ_TOKEN : config.ALVA_SERVICE_OPERATIONS_TOKEN}`, accept: 'application/json', 'x-alva-contract-version': 'v1' });
   if (input.cartCookie !== undefined) headers.set('cookie', input.cartCookie);
@@ -45,10 +50,10 @@ export async function callApi(config: WebConfig, input: { path: string; method: 
     if (response.status === 200 && input.schema) {
       const parsed = input.schema.safeParse(json); if (!parsed.success) return unavailable();
       const headers = new Headers({ 'Cache-Control': PRIVATE_CACHE });
-      if (input.setsCartCookie) {
+      if (input.cartCookieAction) {
         const candidates = response.headers.getSetCookie().filter(value => value.startsWith(`${CART_COOKIE_NAME}=`));
         const [cookie] = candidates;
-        if (candidates.length !== 1 || !cookie || !isCartSetCookie(cookie)) return unavailable();
+        if (candidates.length !== 1 || !cookie || !isCartSetCookie(cookie, input.cartCookieAction)) return unavailable();
         headers.append('Set-Cookie', cookie);
       }
       return Response.json(parsed.data, { headers });

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { CartView } from '@alva/contracts';
 import { storefrontBrand } from '../../config/storefront-brand';
 import { Icon, Sun } from '../../ui/brand';
@@ -39,11 +39,16 @@ function BagLine({ view, line }: { view: CartView; line: CartView['lines'][numbe
   </li>;
 }
 
-function BagItems({ onClose }: { onClose?: () => void }) {
+function BagItems({ onClose, added = false }: { onClose?: () => void; added?: boolean }) {
   const { bag } = useShopState();
   const view = bag.cart;
+  const [announcement, setAnnouncement] = useState('');
+  useEffect(() => {
+    if (added) setAnnouncement('Adicionado à sacola.');
+  }, [added]);
   return <div className={styles.items}>
     <p className={styles.notice}>{storefrontBrand.copy.bagDemoNotice}</p>
+    <p role="status" className={announcement ? styles.notice : 'sr-only'}>{announcement}</p>
     <BagFeedback/>
     {view?.requiresReview && <p role="status" className={styles.notice}>Revise os itens e valores da sacola antes de continuar.</p>}
     {view?.lines.length ? <ul className={styles.lines} aria-label="Itens da sacola" aria-busy={bag.working}>
@@ -83,7 +88,7 @@ export function BagPageContent() {
   </main>;
 }
 
-export function BagDrawer({ onClose }: { onClose: () => void }) {
+export function BagDrawer({ onClose, added }: { onClose: () => void; added: boolean }) {
   const { bag } = useShopState();
   const dialog = useRef<HTMLElement>(null);
   const title = useId();
@@ -94,7 +99,7 @@ export function BagDrawer({ onClose }: { onClose: () => void }) {
         <h2 id={title}>Sua sacola ({bag.cart?.units ?? 0})</h2>
         <button className={styles.close} type="button" aria-label="Fechar sacola" onClick={onClose}><Icon name="close"/></button>
       </header>
-      <BagItems onClose={onClose}/>
+      <BagItems onClose={onClose} added={added}/>
       <BagSummary onClose={onClose}/>
     </section>
   </div>;

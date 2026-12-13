@@ -110,3 +110,17 @@ Following the separate T13 `verify-work` FAIL, Pedro explicitly directed the roo
 | T13-05 — Saved favorite lacks visible pressed feedback | `aria-pressed` changed but the heart remained outlined, while mobile hides the separate header shortcut. | Add a visible coral filled-heart state in catalog and product detail; assert rendered fill after keyboard activation. Fresh review pending. |
 
 Root's `pnpm verify` after the final visible pressed-state repair passed 30 Vitest cases, workspace type checks, lint, boundary checks, production builds, and 15/16 Chromium cases (the separate fixture-error scenario is skipped by the standard run and passed separately 1/1). Playwriter observed mobile keyboard favorites and visible heart fill, persisted demo bag arithmetic/reload, independent corrupted-key recovery, home CTA state retention, and search-clear state retention; no browser page errors or HTTP failures occurred, though the browser reported a CSS preload timing warning. A fresh cold code review and challenger inspected all 39 scoped paths and returned PASS with no findings. Separate T13 `verify-work` remains required; no Phase 1 PASS is claimed yet.
+
+## Implementation review — Phase 2, T23 (2026-12-13)
+
+Two fresh independent read-only reviewers covered QA/failure and commerce/security on clean `eacc2bb80936c8f93ca1e18843d880ee048d925d`. Their start/end observations matched. Both inspected the 390/1440 bag and desktop favorites captures and the bound controls. Code review requested changes. This is separate from the T23 acceptance review.
+
+| Finding | Disposition in the repair |
+| --- | --- |
+| Stale cookie after restart left no normal fixture recovery action | Explicit fixture-only discard expires invalid or missing sessions. The API refuses valid or locked cookies. The browser requires no pending intent and a subsequent empty read before enabling a later add. |
+| Receipt-bearing read could confirm a pending edit after cookie-only displacement | Revalidate the receipt through a fresh active-cookie read under the shared lock before clearing the pending intent. The delayed receipt control independently removes the cookie while the original read is held. |
+| A locked cart's successful read re-enabled the controls | Canonical fixture reads carry lock state. Dedicated fixture Chromium scenario checks consult and reload. |
+| Focus fallback could select a hidden mobile menu opener after resize | Restore to a rendered trigger, with fallback to the visible bag link. Browser coverage exercises quick detail, Tab/Escape and the breakpoint transition. |
+| Drawer was capped within the mobile layout, with no explicit inset handling | Fill mobile widths through 720px and apply safe-area inset CSS. Exercise 600px separately from the 390/1440 captures. Physical display cutouts remain outside the local Chromium evidence. |
+| Success lacked the specified brief addition message | Present `Adicionado à sacola.` inside the drawer after canonical confirmation. |
+| Source boundary check used an obsolete cart key name | Check both current API-only names. No key value is logged or recorded. |

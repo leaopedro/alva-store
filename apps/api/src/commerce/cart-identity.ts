@@ -41,6 +41,9 @@ export function cartIdentity(config: ApiConfig) {
         .setSubject(identity.id).setExpirationTime(identity.expiresAt).encrypt(cookieKey);
       return `${CART_COOKIE_NAME}=${envelope}; Path=/; Max-Age=${cookieLifetime}; Secure; HttpOnly; SameSite=Lax`;
     },
+    expire() {
+      return `${CART_COOKIE_NAME}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax`;
+    },
     async read(rawCookies?: string): Promise<CartIdentity | null | 'invalid'> {
       const envelope = cookieValue(rawCookies);
       if (envelope === undefined) return null;

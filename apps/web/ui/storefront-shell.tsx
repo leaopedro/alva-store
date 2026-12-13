@@ -10,6 +10,13 @@ import { BagDrawer } from '../features/cart/bag';
 import { OverlayContext, type OverlayKind } from './overlay-context';
 import { ShopStateProvider } from './shop-state';
 
+function canRestoreFocus(element: HTMLElement | null) {
+  if (!element?.isConnected || element.closest('[hidden], [inert]') || element.matches(':disabled')) return false;
+  if (getComputedStyle(element).visibility !== 'visible') return false;
+  const { width, height } = element.getBoundingClientRect();
+  return width > 0 && height > 0;
+}
+
 export function StorefrontShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [requestedSlug, setRequestedSlug] = useState<string | null>(null);
@@ -18,9 +25,11 @@ export function StorefrontShell({ children }: { children: ReactNode }) {
   const [productRetry, setProductRetry] = useState(0);
   const [activeOverlay, setActiveOverlay] = useState<Exclude<OverlayKind, 'bag'>>(null);
   const [bagOpen, setBagOpen] = useState(false);
+  const [bagAdded, setBagAdded] = useState(false);
   const bagHistoryOpen = useRef(false);
   const bagClosing = useRef(false);
   const bagTrigger = useRef<HTMLElement | null>(null);
+  const restoreBagFocus = useRef(false);
   const returnFocusSlug = useRef<string | null>(null);
   const previousPath = useRef(pathname);
   const lastOverlaySlug = useRef<string | null>(null);
@@ -30,13 +39,8 @@ export function StorefrontShell({ children }: { children: ReactNode }) {
     function markPop(event: PopStateEvent) {
       const open = event.state?.alvaBag === true;
       if (!open && bagHistoryOpen.current) {
-        const trigger = bagTrigger.current;
-        requestAnimationFrame(() => {
-          const focusTarget = trigger?.isConnected && !trigger.closest('[hidden], [inert]')
-            ? trigger
-            : document.querySelector<HTMLElement>('[data-bag-trigger]');
-          focusTarget?.focus({ preventScroll: true });
-        });
+        restoreBagFocus.current = true;
+        setBagAdded(false);
       }
       bagHistoryOpen.current = open;
       bagClosing.current = false;
@@ -48,6 +52,16 @@ export function StorefrontShell({ children }: { children: ReactNode }) {
     window.addEventListener('popstate', markPop);
     return () => window.removeEventListener('popstate', markPop);
   }, []);
+  useEffect(() => {
+    if (bagOpen || !restoreBagFocus.current) return;
+    restoreBagFocus.current = false;
+    const frame = requestAnimationFrame(() => {
+      const trigger = bagTrigger.current;
+      const target = canRestoreFocus(trigger) ? trigger : document.querySelector<HTMLElement>('[data-bag-trigger]');
+      if (canRestoreFocus(target)) target?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [bagOpen]);
   const routeSlug = pathname.startsWith('/produto/') ? decodeURIComponent(pathname.slice('/produto/'.length)) : null;
   const openProduct = useCallback((slug: string) => {
     returnFocusSlug.current = slug;
@@ -58,7 +72,8 @@ export function StorefrontShell({ children }: { children: ReactNode }) {
   }, []);
   const toggleMenu = useCallback(() => setActiveOverlay(current => current === 'menu' ? null : 'menu'), []);
   const closeMenu = useCallback(() => setActiveOverlay(current => current === 'menu' ? null : current), []);
-  const openBag = useCallback((trigger?: HTMLElement) => {
+  const openBag = useCallback((trigger?: HTMLElement, confirmedAddition = false) => {
+    if (confirmedAddition) setBagAdded(true);
     if (bagHistoryOpen.current) return;
     bagTrigger.current = trigger ?? null;
     window.history.pushState({ alvaBag: true }, '', window.location.href);
@@ -112,6 +127,6 @@ export function StorefrontShell({ children }: { children: ReactNode }) {
   return <ShopStateProvider><OverlayContext.Provider value={context}>
     <div id="site-background" data-product-overlay={activeOverlay === 'product' ? 'open' : undefined} inert={activeOverlay === 'product' || bagOpen}><a className="skip-link" href="#main-content">Pular para o conteúdo</a><SiteHeader/>{children}<SiteFooter/></div>
     {activeOverlay === 'product' && requestedSlug === routeSlug && routeSlug && <ProductOverlay key={routeSlug} product={product} error={productLoadError} suspended={bagOpen} onRetry={() => setProductRetry(count => count + 1)}/>}
-    {bagOpen && <BagDrawer onClose={closeBag}/>}
+    {bagOpen && <BagDrawer onClose={closeBag} added={bagAdded}/>}
   </OverlayContext.Provider></ShopStateProvider>;
 }

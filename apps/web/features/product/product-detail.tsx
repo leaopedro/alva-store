@@ -35,7 +35,7 @@ export function ProductDetail({ product }: { product: Product }) {
     if (!selectedVariant) return;
     const trigger = event.currentTarget;
     setAttempted(true);
-    if (await cart.add(selectedVariant) && mounted.current) openBag(trigger);
+    if (await cart.add(selectedVariant) && mounted.current) openBag(trigger, true);
   }
 
   return <main id="main-content" className={styles.main}>

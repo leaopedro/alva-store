@@ -74,6 +74,7 @@ function confirmsIntent(cart: CartView, intent: CartIntent) {
 }
 
 function canReplay(cart: CartView, intent: CartIntent) {
+  if (cart.locked) return false;
   if (intent.kind === 'create') return intent.rejected === true && cart.context === null;
   if (cart.context !== intent.context || cart.revision !== intent.revision || !cart.reviewToken) return false;
   if (intent.kind === 'quantity') {
@@ -154,7 +155,28 @@ export class CartClient {
     if (remaining > 0) this.retryTimer = setTimeout(() => this.update({ coolingDown: false }), remaining);
   }
 
-  private handleRead(result: CartResponse, state: CartState | null) {
+  private async confirmReceipt(marker: CartState, isCurrent: () => boolean = () => this.active) {
+    const intent = marker.intent;
+    if (!intent) return false;
+
+    // An earlier response can carry this exact receipt while the active
+    // browser cookie already points elsewhere. Verify it under the same lock.
+    const current = await requestCart();
+    if (!isCurrent()) return false;
+    const state = this.state();
+    if (state?.generation !== marker.generation || state.intent?.id !== intent.id
+      || !current.ok || !confirmsIntent(current.cart, intent)) {
+      if (!current.ok && current.retryAt) this.coolDown(current.retryAt);
+      this.update({ loading: false, pending: true, canRetryWrite: false, issue: 'unconfirmed' });
+      return false;
+    }
+    const { cart } = current;
+    this.save(cart.context);
+    this.update({ cart, loading: false, pending: false, canRetryWrite: false, issue: cart.locked ? 'cart_locked' : undefined });
+    return true;
+  }
+
+  private async handleRead(result: CartResponse, state: CartState | null, isCurrent?: () => boolean) {
     const intent = state?.intent;
     if (!result.ok) {
       if (result.retryAt) this.coolDown(result.retryAt);
@@ -164,13 +186,12 @@ export class CartClient {
     const { cart } = result;
     if (intent) {
       if (confirmsIntent(cart, intent)) {
-        this.save(cart.context);
-        this.update({ cart, loading: false, pending: false, canRetryWrite: false, issue: undefined });
+        await this.confirmReceipt(state, isCurrent);
       } else {
         if (intent.retryAt && intent.retryAt > Date.now()) this.coolDown(intent.retryAt);
         this.update({
           cart: cart.context === state.context ? cart : this.snapshot.cart,
-          issue: intent.rejected ? 'rate_limited' : 'unconfirmed',
+          issue: cart.context === state.context && cart.locked ? 'cart_locked' : intent.rejected ? 'rate_limited' : 'unconfirmed',
           loading: false,
           pending: true,
           canRetryWrite: canReplay(cart, intent),
@@ -191,19 +212,20 @@ export class CartClient {
     }
     const changedCart = Boolean(knownContext && cart.context !== knownContext);
     if (!state || cart.context !== state.context) this.save(cart.context);
-    this.update({ cart, loading: false, pending: false, canRetryWrite: false, issue: changedCart ? 'cart_conflict' : undefined });
+    this.update({ cart, loading: false, pending: false, canRetryWrite: false, issue: cart.locked ? 'cart_locked' : changedCart ? 'cart_conflict' : undefined });
   }
 
   async refresh() {
     if (!this.active || this.snapshot.working || Date.now() < this.retryAt) return;
     const requestGeneration = ++this.requestGeneration;
+    const isCurrent = () => requestGeneration === this.requestGeneration && this.active;
     let state: CartState | null;
     const locks = navigator.locks;
     try {
       state = this.state();
     } catch {
       const result = await requestCart();
-      if (requestGeneration === this.requestGeneration && this.active) {
+      if (isCurrent()) {
         const pending = this.lastState?.intent;
         const cart = result.ok && (!pending || result.cart.context === pending.context) ? result.cart : this.snapshot.cart;
         this.update({ cart, loading: false, issue: 'storage', canRetryWrite: false });
@@ -211,24 +233,24 @@ export class CartClient {
       return;
     }
     const result = await requestCart();
-    if (requestGeneration !== this.requestGeneration || !this.active) return;
+    if (!isCurrent()) return;
     if (!locks) {
       this.update({ cart: result.ok ? result.cart : this.snapshot.cart, loading: false, issue: 'browser' });
       return;
     }
     let displaced = false;
     try {
-      await locks.request(LOCK_NAME, () => {
-        if (requestGeneration !== this.requestGeneration || !this.active) return;
+      await locks.request(LOCK_NAME, async () => {
+        if (!isCurrent()) return;
         const current = this.state();
         if (state?.generation !== current?.generation) {
           displaced = true;
           return;
         }
-        this.handleRead(result, current);
+        await this.handleRead(result, current, isCurrent);
       });
     } catch {
-      if (requestGeneration === this.requestGeneration && this.active) {
+      if (isCurrent()) {
         this.update({ loading: false, issue: 'storage', canRetryWrite: false });
       }
     }
@@ -274,7 +296,7 @@ export class CartClient {
         this.update({ issue: 'cart_conflict' });
         return false;
       }
-      this.handleRead(read, state);
+      await this.handleRead(read, state);
       if (!read.ok || this.snapshot.issue) return false;
 
       const { cart } = read;
@@ -341,15 +363,7 @@ export class CartClient {
     }
 
     if (result.ok && confirmsIntent(result.cart, sent)) {
-      // Confirm that a creation cookie was accepted, and that a delayed write
-      // response still describes the active cookie's canonical cart.
-      const current = await requestCart();
-      if (this.state()?.generation === marker.generation && current.ok && confirmsIntent(current.cart, sent)) {
-        this.save(current.cart.context);
-        this.update({ cart: current.cart, pending: false, issue: undefined });
-        return true;
-      }
-      if (!current.ok && current.retryAt) this.coolDown(current.retryAt);
+      return this.confirmReceipt(marker);
     } else if (!result.ok && result.retryAt) {
       this.save(context, { ...sent, retryAt: result.retryAt, rejected: !previouslyUncertain });
       this.coolDown(result.retryAt);
@@ -378,7 +392,7 @@ export class CartClient {
         this.update({ issue: 'unconfirmed' });
         return false;
       }
-      this.handleRead(result, state);
+      await this.handleRead(result, state);
       if (!result.ok || confirmsIntent(result.cart, intent) || !canReplay(result.cart, intent)) return false;
       return this.commit(state.context, intent, result.cart.reviewToken, !intent.rejected);
     });
@@ -386,16 +400,55 @@ export class CartClient {
 
   async acknowledgeLoss() {
     return this.withLock(async () => {
+      if (this.snapshot.cart?.locked || this.snapshot.issue !== 'cookie_lost') return false;
       const state = this.state();
+      if (state?.intent) return false;
       const result = await requestCart();
-      if (state?.intent || this.state()?.generation !== state?.generation) return false;
+      if (this.state()?.generation !== state?.generation) return false;
       if (result.ok && result.cart.context === null) {
         this.save(null);
         this.update({ cart: result.cart, issue: undefined });
         return true;
       }
-      this.handleRead(result, state);
+      await this.handleRead(result, state);
       return false;
     });
   }
+
+  async discardSession() {
+    return this.withLock(async () => {
+      if (this.snapshot.cart?.locked || !canDiscardSession(this.snapshot.issue)) return false;
+      const state = this.state();
+      if (state?.intent) return false;
+      const sameGeneration = () => this.active && this.state()?.generation === state?.generation;
+
+      const existing = await requestCart();
+      if (!sameGeneration()) return false;
+      if (existing.ok || !canDiscardSession(existing.issue)) {
+        await this.handleRead(existing, state);
+        return false;
+      }
+
+      const discarded = await requestCart('/api/cart/recovery', 'POST', {});
+      if (!sameGeneration()) return false;
+      if (!discarded.ok || discarded.cart.context !== null) {
+        await this.handleRead(discarded, state);
+        return false;
+      }
+
+      const current = await requestCart();
+      if (!sameGeneration()) return false;
+      if (current.ok && current.cart.context === null) {
+        this.save(null);
+        this.update({ cart: current.cart, issue: undefined });
+        return true;
+      }
+      await this.handleRead(current, state);
+      return false;
+    });
+  }
+}
+
+export function canDiscardSession(issue: BagSnapshot['issue']) {
+  return issue === 'cart_invalid' || issue === 'cart_missing';
 }

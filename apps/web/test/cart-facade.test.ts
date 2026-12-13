@@ -118,6 +118,25 @@ describe('cart facade transport', () => {
     }
   });
 
+  it('forwards expiry only from the explicit fixture recovery route', async () => {
+    const expiry = `${CART_COOKIE_NAME}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Lax`;
+    const fetchApi = vi.fn()
+      .mockResolvedValueOnce(Response.json(empty, { headers: { 'Set-Cookie': expiry } }))
+      .mockResolvedValueOnce(Response.json(empty, { headers: { 'Set-Cookie': setCookie } }))
+      .mockResolvedValueOnce(Response.json(created, { headers: { 'Set-Cookie': expiry } }));
+    vi.stubGlobal('fetch', fetchApi);
+    const recovery = () => new Request(`${origin}/api/cart/recovery`, {
+      method: 'POST', headers: { origin, 'content-type': 'application/json', cookie }, body: '{}',
+    });
+    const expired = await mutate(recovery(), 'recoverCart');
+    expect(expired.status).toBe(200);
+    expect(expired.headers.getSetCookie()).toEqual([expiry]);
+    expect(expired.headers.get('cache-control')).toBe('private, no-store');
+    expect((fetchApi.mock.calls[0]?.[0] as URL).pathname).toBe('/internal/v1/cart/recovery');
+    expect((await mutate(recovery(), 'recoverCart')).status).toBe(503);
+    expect((await mutate(createRequest(), 'cart')).status).toBe(503);
+  });
+
   it('rejects duplicate cart cookies and disallowed mutation origins before forwarding', async () => {
     const fetchApi = vi.fn();
     vi.stubGlobal('fetch', fetchApi);

@@ -1,5 +1,5 @@
 import 'server-only';
-import { AddCartLineSchema, CART_COOKIE_NAME, CartViewSchema, CatalogQuerySchema, CatalogResponseSchema, CheckoutRequestSchema, CreateCartSchema, NewsletterRequestSchema, ProductSchema, SetCartQuantitySchema, SlugSchema } from '@alva/contracts';
+import { AddCartLineSchema, CART_COOKIE_NAME, CartViewSchema, CatalogQuerySchema, CatalogResponseSchema, CheckoutRequestSchema, CreateCartSchema, NewsletterRequestSchema, ProductSchema, RecoverFixtureCartSchema, SetCartQuantitySchema, SlugSchema } from '@alva/contracts';
 import { loadWebConfig } from './config';
 import { callApi, requestBody, RequestBodyError, unavailable } from './transport';
 
@@ -14,7 +14,7 @@ export async function product(slug: string) {
   if (!SlugSchema.safeParse(slug).success) return unavailable(400, 'invalid_request');
   try { return await callApi(loadWebConfig(), { path: `/internal/v1/products/${encodeURIComponent(slug)}`, method: 'GET', readScope: true, schema: ProductSchema }); } catch { return unavailable(); }
 }
-const mutationSchemas = { cart: CreateCartSchema, addLine: AddCartLineSchema, quantity: SetCartQuantitySchema, checkout: CheckoutRequestSchema, newsletter: NewsletterRequestSchema } as const;
+const mutationSchemas = { cart: CreateCartSchema, addLine: AddCartLineSchema, quantity: SetCartQuantitySchema, recoverCart: RecoverFixtureCartSchema, checkout: CheckoutRequestSchema, newsletter: NewsletterRequestSchema } as const;
 function cartCookie(request: Request): string | undefined | null {
   const cookies = (request.headers.get('cookie') ?? '').split(';').map(part => part.trim())
     .filter(part => part.split('=', 1)[0]?.trim() === CART_COOKIE_NAME);
@@ -33,11 +33,12 @@ export async function mutate(request: Request, operation: keyof typeof mutationS
     try { parsed = await requestBody(request, mutationSchemas[operation]); }
     catch (error) { if (error instanceof RequestBodyError) return unavailable(error.status, error.code); throw error; }
     if (!parsed.success) return unavailable(400, 'invalid_request');
-    const paths = { cart: '/internal/v1/cart', addLine: '/internal/v1/cart/lines', quantity: `/internal/v1/cart/lines/${encodeURIComponent(lineRef ?? '')}`, checkout: '/internal/v1/checkout', newsletter: '/internal/v1/newsletter' } as const;
-    const isCart = operation === 'cart' || operation === 'addLine' || operation === 'quantity';
+    const paths = { cart: '/internal/v1/cart', addLine: '/internal/v1/cart/lines', quantity: `/internal/v1/cart/lines/${encodeURIComponent(lineRef ?? '')}`, recoverCart: '/internal/v1/cart/recovery', checkout: '/internal/v1/checkout', newsletter: '/internal/v1/newsletter' } as const;
+    const isCart = operation === 'cart' || operation === 'addLine' || operation === 'quantity' || operation === 'recoverCart';
     const cookie = isCart ? cartCookie(request) : undefined;
     if (cookie === null) return unavailable(409, 'cart_invalid');
-    return await callApi(config, { path: paths[operation], method: operation === 'quantity' ? 'PUT' : 'POST', readScope: false, body: parsed.data, cartCookie: cookie, schema: isCart ? CartViewSchema : undefined, setsCartCookie: operation === 'cart' });
+    const cartCookieAction = operation === 'cart' ? 'issue' : operation === 'recoverCart' ? 'expire' : undefined;
+    return await callApi(config, { path: paths[operation], method: operation === 'quantity' ? 'PUT' : 'POST', readScope: false, body: parsed.data, cartCookie: cookie, schema: isCart ? CartViewSchema : undefined, cartCookieAction });
   } catch { return unavailable(); }
 }
 export async function readCart(request: Request) {

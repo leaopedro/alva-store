@@ -107,7 +107,10 @@ export function createFixtureCarts(config: ApiConfig, commerce: CommerceAdapter)
 
   function view(cart: StoredCart, variants: VariantIndex) {
     const current = snapshot(cart, variants);
-    return CartViewSchema.parse({ context: cart.context, lastIntentId: cart.lastIntentId, ...current, reviewToken: identity.review(cart, current) });
+    return CartViewSchema.parse({
+      context: cart.context, lastIntentId: cart.lastIntentId, ...current,
+      locked: commerce.fixtureCartLocked, reviewToken: identity.review(cart, current),
+    });
   }
 
   async function update(cookie: string | undefined, target: AddCartLine | SetCartQuantity, change: (cart: StoredCart, variants: VariantIndex) => CartLine[]) {
@@ -153,6 +156,22 @@ export function createFixtureCarts(config: ApiConfig, commerce: CommerceAdapter)
       }
       carts.set(cart.id, cart);
       return { result, setCookie };
+    },
+    async discardStaleSession(cookie?: string) {
+      const credential = await identity.read(cookie);
+      if (credential === null) throw new FixtureCartError('cart_conflict');
+      if (credential !== 'invalid') {
+        // Expire only a definitively stale fixture session. An active cart
+        // (including a locked cart) must remain attached to its browser.
+        try {
+          findCart(credential);
+        } catch (error) {
+          if (!(error instanceof FixtureCartError)) throw error;
+          return { result: emptyCart, setCookie: identity.expire() };
+        }
+        throw new FixtureCartError('cart_conflict');
+      }
+      return { result: emptyCart, setCookie: identity.expire() };
     },
     add(cookie: string | undefined, target: AddCartLine) {
       return update(cookie, target, (cart, variants) => addLine(variants, target, cart.lines));

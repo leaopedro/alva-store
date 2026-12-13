@@ -1,7 +1,7 @@
 'use client';
 
 import { useShopState } from '../../ui/shop-state';
-import type { BagSnapshot } from './cart-client';
+import { canDiscardSession, type BagSnapshot } from './cart-client';
 import styles from './bag.module.css';
 
 type Issue = NonNullable<BagSnapshot['issue']>;
@@ -26,7 +26,7 @@ export function bagIssueMessage(issue: Issue) {
 }
 
 export function bagEditingBlocked(bag: BagSnapshot) {
-  return bag.loading || bag.working || bag.pending || bag.coolingDown || (
+  return bag.loading || bag.working || bag.pending || bag.coolingDown || bag.cart?.locked === true || (
     bag.issue !== undefined && ['browser', 'storage', 'storage_lost', 'cookie_lost', 'cart_invalid', 'cart_missing', 'cart_locked'].includes(bag.issue)
   );
 }
@@ -36,16 +36,21 @@ export function BagFeedback() {
   if (bag.loading || bag.working) {
     return <p role="status" className={styles.notice}>{bag.loading ? 'Carregando sua sacola…' : 'Atualizando sua sacola…'}</p>;
   }
-  if (!bag.issue) return null;
+  const locked = bag.cart?.locked === true || bag.issue === 'cart_locked';
+  const issue = bag.issue ?? (locked ? 'cart_locked' : undefined);
+  if (!issue) return null;
+  const canDiscard = !bag.pending && !locked && canDiscardSession(issue);
   return <div className={styles.recovery}>
-    <p role="alert">{bagIssueMessage(bag.issue)}</p>
+    <p role="alert">{bagIssueMessage(issue)}</p>
+    {locked && issue !== 'cart_locked' && <p>{bagIssueMessage('cart_locked')}</p>}
     {bag.pending && <p>Consulte a sacola para verificar os itens antes de continuar.</p>}
-    {(bag.issue === 'cart_invalid' || bag.issue === 'cart_missing') && <p>A sacola precisa ser recuperada antes de receber alterações.</p>}
+    {canDiscard && <p>Descarte a sessão indisponível para voltar a adicionar produtos à sacola.</p>}
     {bag.coolingDown && <p role="status">Aguarde antes de tentar novamente.</p>}
     <div className={styles.recoveryActions}>
       <button type="button" disabled={bag.coolingDown} onClick={() => { void cart.refresh(); }}>Consultar sacola</button>
-      {bag.canRetryWrite && <button type="button" disabled={bag.coolingDown} onClick={() => { void cart.retryWrite(); }}>Tentar alteração novamente</button>}
-      {bag.issue === 'cookie_lost' && !bag.pending && <button type="button" onClick={() => { void cart.acknowledgeLoss(); }}>Reconhecer perda</button>}
+      {bag.canRetryWrite && !locked && <button type="button" disabled={bag.coolingDown} onClick={() => { void cart.retryWrite(); }}>Tentar alteração novamente</button>}
+      {issue === 'cookie_lost' && !bag.pending && !locked && <button type="button" onClick={() => { void cart.acknowledgeLoss(); }}>Reconhecer perda</button>}
+      {canDiscard && <button type="button" disabled={bag.coolingDown} onClick={() => { void cart.discardSession(); }}>Descartar sessão de demonstração</button>}
     </div>
   </div>;
 }

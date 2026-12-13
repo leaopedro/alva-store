@@ -37,6 +37,7 @@ export const CreateCartSchema = z.object({
 }).strict();
 export const AddCartLineSchema = CreateCartSchema.extend({ reviewToken: ReviewTokenSchema });
 export const SetCartQuantitySchema = z.object({ quantity: QuantitySchema, reviewToken: ReviewTokenSchema, context: ContextSchema, intentId: z.uuid().optional() }).strict();
+export const RecoverFixtureCartSchema = z.strictObject({});
 export const CartViewSchema = z.object({
   context: ContextSchema.nullable(), revision: z.number().int().nonnegative(), lastIntentId: z.uuid().nullable(),
   lines: z.array(z.object({
@@ -45,7 +46,7 @@ export const CartViewSchema = z.object({
     optionsLabel: z.string().max(1100), image: ImageSchema.optional(), quantity: QuantitySchema.min(1),
     unitPrice: MoneySchema, lineTotal: MoneySchema, valid: z.boolean(),
   })).max(500),
-  subtotal: MoneySchema, units: z.number().int().nonnegative(), requiresReview: z.boolean(), reviewToken: ReviewTokenSchema.nullable(),
+  subtotal: MoneySchema, units: z.number().int().nonnegative(), requiresReview: z.boolean(), locked: z.boolean().optional(), reviewToken: ReviewTokenSchema.nullable(),
 }).refine(cart => cart.context === null
   ? cart.revision === 0 && cart.lines.length === 0 && cart.units === 0 && cart.subtotal.minor === 0
     && cart.lastIntentId === null && cart.reviewToken === null && !cart.requiresReview
