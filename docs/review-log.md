@@ -124,3 +124,19 @@ Two fresh independent read-only reviewers covered QA/failure and commerce/securi
 | Drawer was capped within the mobile layout, with no explicit inset handling | Fill mobile widths through 720px and apply safe-area inset CSS. Exercise 600px separately from the 390/1440 captures. Physical display cutouts remain outside the local Chromium evidence. |
 | Success lacked the specified brief addition message | Present `Adicionado à sacola.` inside the drawer after canonical confirmation. |
 | Source boundary check used an obsolete cart key name | Check both current API-only names. No key value is logged or recorded. |
+
+### Phase 2 review continuation
+
+The repaired candidate `20132a9817f0982c765d1dc318515080acf55d92` passed 42 Vitest and 33 normal Chromium cases, both dedicated scenarios, and the retained-browser restart check. Two fresh independent read-only reviewers observed clean start/end identity and requested the following additional changes.
+
+| Finding | Disposition at handoff |
+| --- | --- |
+| Confirmed quick-detail add suspended the detail so closing the drawer reopened it | An uncommitted history replacement is in place. Exercise one-step catalog return and focus before acceptance. |
+| Combined header and summary can collapse the items track at short heights | Implement a short-height scroll fallback and exercise item controls within it. |
+| Keyboard removal of the focused item can leave focus outside the drawer | Restore focus to the next available control or the empty-state action and assert the behavior. |
+| A stale in-memory lock blocked acknowledgment of a definitively absent cookie | Uncommitted browser repair delegates to the existing fresh empty read under lock. Exercise cookie-only loss with the prior lock still presented. |
+| A stale present cookie with no recovery record could enable discard after losing an unresolved intent | Uncommitted browser guard requires the persisted record and checks that it has no pending intent. Add the combined recovery case. |
+
+The security review found no additional defect in cooperating-tab coordination. Out-of-band HttpOnly changes after dispatch of the last authenticated read are observable on the next read. This observation boundary and physical device safe areas remain outside the observed Chromium recovery proof.
+
+Root completed the repairs and added explicit controls: product-detail addition replaces its history entry and returns focus to the catalog card; drawers use a whole-panel scroll path below 480px viewport height; confirmed keyboard removal focuses the remaining row or empty-state action; cookie loss after a prior locked read can be acknowledged only after a fresh empty read; stale present cookies require retained recovery metadata before discard. A browser case combines a truncated cookie with removed recovery metadata and confirms no discard is offered. The latest full `pnpm verify` passed (42 Vitest, 34 normal Chromium, lint, types, boundary check and production builds); dedicated locked-cart and direct-route error tests passed 1/1 each, and the retained-session restart probe confirmed explicit recovery plus closed ports. Root inspected the 390/1440 bag and 1440 favorites captures. These repairs and controls now await fresh independent code review followed by separate T23 `verify-work`; author results do not close the acceptance gate.

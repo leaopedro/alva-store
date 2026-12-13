@@ -180,7 +180,8 @@ export class CartClient {
     const intent = state?.intent;
     if (!result.ok) {
       if (result.retryAt) this.coolDown(result.retryAt);
-      this.update({ loading: false, pending: Boolean(intent), canRetryWrite: false, issue: intent ? 'unconfirmed' : result.issue });
+      const issue = !state && canDiscardSession(result.issue) ? 'storage_lost' : result.issue;
+      this.update({ loading: false, pending: Boolean(intent), canRetryWrite: false, issue: intent ? 'unconfirmed' : issue });
       return;
     }
     const { cart } = result;
@@ -400,7 +401,7 @@ export class CartClient {
 
   async acknowledgeLoss() {
     return this.withLock(async () => {
-      if (this.snapshot.cart?.locked || this.snapshot.issue !== 'cookie_lost') return false;
+      if (this.snapshot.issue !== 'cookie_lost') return false;
       const state = this.state();
       if (state?.intent) return false;
       const result = await requestCart();
@@ -419,8 +420,8 @@ export class CartClient {
     return this.withLock(async () => {
       if (!canDiscardSession(this.snapshot.issue)) return false;
       const state = this.state();
-      if (state?.intent) return false;
-      const sameGeneration = () => this.active && this.state()?.generation === state?.generation;
+      if (!state || state.intent) return false;
+      const sameGeneration = () => this.active && this.state()?.generation === state.generation;
 
       const existing = await requestCart();
       if (!sameGeneration()) return false;

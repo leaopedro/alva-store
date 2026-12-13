@@ -351,6 +351,19 @@ test('T22: loss of local recovery metadata leaves existing canonical bag read-on
   expect((await read(page.context())).units).toBe(1);
 });
 
+test('T22: a stale cookie without its recovery generation cannot be explicitly discarded', async ({ page, context }) => {
+  await addSolar(page);
+  const stale = (await context.cookies(origin)).find(cookie => cookie.name === CART_COOKIE_NAME);
+  if (!stale) throw new Error('Fixture cart cookie missing.');
+  await context.clearCookies({ name: CART_COOKIE_NAME });
+  await context.addCookies([{ ...stale, value: stale.value.slice(0, 36) }]);
+  expect((await context.request.get(cartUrl)).status()).toBe(409);
+  await page.evaluate(key => localStorage.removeItem(key), pendingKey);
+  await page.goto('/sacola');
+  await expect(page.getByText(/dados de recuperação da sacola foram perdidos/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Descartar sessão de demonstração' })).toHaveCount(0);
+});
+
 test('T21/T22: invalid variant and stale price cannot create a cart; real cart conflict cannot overwrite it', async ({ context }) => {
   const candidate = { variantId: solarM, quantity: 1, expectedUnitPriceMinor: 21990, context: randomUUID() };
   for (const [data, code] of [
@@ -550,7 +563,22 @@ test('E2E-24: keyboard bag focus returns to quick detail and to a visible trigge
   await page.setViewportSize({ width: 600, height: 844 });
   expect(await drawer(page).evaluate(element => element.clientWidth)).toBe(600);
   await page.keyboard.press('Escape');
-  await expect(quickAdd).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('[data-product-link="biquini-solar"]').first()).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 280 });
+  await page.getByRole('article').getByRole('link', { name: 'Ver produto' }).click();
+  const shortDetail = page.getByRole('dialog', { name: 'Detalhe do produto Biquíni Solar' });
+  await shortDetail.getByRole('button', { name: 'M', exact: true }).click();
+  await shortDetail.getByRole('button', { name: 'Adicionar à sacola' }).click();
+  const shortDrawer = drawer(page);
+  await expect(shortDrawer.getByRole('button', { name: 'Continuar comprando' })).toBeVisible();
+  expect(await shortDrawer.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+  await shortDrawer.getByRole('button', { name: 'Continuar comprando' }).scrollIntoViewIfNeeded();
+  await expect(shortDrawer.getByRole('button', { name: 'Continuar comprando' })).toBeInViewport();
+  await shortDrawer.getByRole('button', { name: 'Diminuir Biquíni Solar' }).click();
+  await expect(shortDrawer.getByRole('heading', { name: 'Sua sacola (1)' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
@@ -564,8 +592,11 @@ test('E2E-24: keyboard bag focus returns to quick detail and to a visible trigge
   await expect(page.getByRole('link', { name: 'Sacola (1)', exact: true })).toBeFocused();
   await addSolar(page);
   await expect(drawer(page).getByText('Adicionado à sacola.', { exact: true })).toBeVisible();
-  await drawer(page).getByRole('button', { name: 'Remover' }).click();
+  const remove = drawer(page).getByRole('button', { name: 'Remover' });
+  await remove.focus();
+  await page.keyboard.press('Enter');
   await expect(drawer(page).getByRole('heading', { name: 'Sua sacola está vazia.' })).toBeVisible();
+  await expect(drawer(page).getByRole('button', { name: 'Ver produtos' })).toBeFocused();
   await expect(drawer(page).getByText('Adicionado à sacola.', { exact: true })).toHaveCount(0);
 });
 
@@ -589,4 +620,11 @@ test('T22 cart-locked fixture: consulting and reloading preserve the canonical e
   await page.getByRole('button', { name: 'Descartar sessão de demonstração' }).click();
   await expect(page.getByRole('heading', { name: 'Sua sacola está vazia.' })).toBeVisible();
   expect((await read(page.context())).context).toBe(null);
+  await addSolar(page);
+  await expect(drawer(page).getByText('Sua sacola está bloqueada no momento.')).toBeVisible();
+  await page.context().clearCookies({ name: CART_COOKIE_NAME });
+  await drawer(page).getByRole('button', { name: 'Consultar sacola' }).click();
+  await expect(drawer(page).getByRole('button', { name: 'Reconhecer perda' })).toBeVisible();
+  await drawer(page).getByRole('button', { name: 'Reconhecer perda' }).click();
+  await expect(drawer(page).getByRole('heading', { name: 'Sua sacola está vazia.' })).toBeVisible();
 });

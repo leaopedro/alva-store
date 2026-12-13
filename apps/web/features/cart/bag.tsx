@@ -17,7 +17,16 @@ function BagLine({ view, line }: { view: CartView; line: CartView['lines'][numbe
   const { bag, cart } = useShopState();
   const optionId = useId();
   const locked = !line.editable || bagEditingBlocked(bag);
-  const changeQuantity = (quantity: number) => { void cart.setQuantity(view, line.lineRef, quantity); };
+  const changeQuantity = (quantity: number, trigger?: HTMLButtonElement) => {
+    const items = trigger?.closest<HTMLElement>(`.${styles.items}`);
+    void cart.setQuantity(view, line.lineRef, quantity).then(confirmed => {
+      if (quantity !== 0 || !confirmed || !items) return;
+      requestAnimationFrame(() => {
+        const next = items.querySelector<HTMLElement>(`.${styles.line} button:not(:disabled), button:not(:disabled), a[href]`);
+        next?.focus();
+      });
+    });
+  };
   return <li className={styles.line}>
     <div className={styles.media}><CatalogMedia image={line.image} name={line.name}/></div>
     <div className={styles.item}>
@@ -32,7 +41,7 @@ function BagLine({ view, line }: { view: CartView; line: CartView['lines'][numbe
           <output aria-label="Quantidade">{line.quantity}</output>
           <button type="button" aria-label={`Aumentar ${line.name}`} disabled={locked || !line.valid || line.quantity >= 999} onClick={() => changeQuantity(line.quantity + 1)}>+</button>
         </div>
-        <button type="button" className={styles.remove} disabled={locked} onClick={() => changeQuantity(0)}>Remover</button>
+        <button type="button" className={styles.remove} disabled={locked} onClick={event => changeQuantity(0, event.currentTarget)}>Remover</button>
       </div>}
     </div>
     <strong className={styles.lineTotal}>{formatPrice(line.lineTotal.minor)}</strong>

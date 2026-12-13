@@ -30,6 +30,7 @@ export function StorefrontShell({ children }: { children: ReactNode }) {
   const bagClosing = useRef(false);
   const bagTrigger = useRef<HTMLElement | null>(null);
   const restoreBagFocus = useRef(false);
+  const bagReturnSlug = useRef<string | null>(null);
   const returnFocusSlug = useRef<string | null>(null);
   const previousPath = useRef(pathname);
   const lastOverlaySlug = useRef<string | null>(null);
@@ -55,12 +56,18 @@ export function StorefrontShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (bagOpen || !restoreBagFocus.current) return;
     restoreBagFocus.current = false;
+    let secondFrame = 0;
     const frame = requestAnimationFrame(() => {
-      const trigger = bagTrigger.current;
-      const target = canRestoreFocus(trigger) ? trigger : document.querySelector<HTMLElement>('[data-bag-trigger]');
-      if (canRestoreFocus(target)) target?.focus({ preventScroll: true });
+      secondFrame = requestAnimationFrame(() => {
+        const slug = bagReturnSlug.current;
+        const product = slug ? document.querySelector<HTMLElement>(`[data-product-link="${CSS.escape(slug)}"]`) : null;
+        const trigger = bagTrigger.current;
+        const target = canRestoreFocus(product) ? product : canRestoreFocus(trigger) ? trigger : document.querySelector<HTMLElement>('[data-bag-trigger]');
+        if (canRestoreFocus(target)) target?.focus({ preventScroll: true });
+        bagReturnSlug.current = null;
+      });
     });
-    return () => cancelAnimationFrame(frame);
+    return () => { cancelAnimationFrame(frame); cancelAnimationFrame(secondFrame); };
   }, [bagOpen]);
   const routeSlug = pathname.startsWith('/produto/') ? decodeURIComponent(pathname.slice('/produto/'.length)) : null;
   const openProduct = useCallback((slug: string) => {
@@ -75,12 +82,27 @@ export function StorefrontShell({ children }: { children: ReactNode }) {
   const openBag = useCallback((trigger?: HTMLElement, confirmedAddition = false) => {
     if (confirmedAddition) setBagAdded(true);
     if (bagHistoryOpen.current) return;
-    bagTrigger.current = trigger ?? null;
-    window.history.pushState({ alvaBag: true }, '', window.location.href);
+    if (confirmedAddition && activeOverlay === 'product') {
+      // The bag takes the product overlay's history entry. Closing it goes
+      // directly back to the collection or search that opened the detail.
+      const slug = lastOverlaySlug.current;
+      bagReturnSlug.current = slug;
+      bagTrigger.current = slug
+        ? document.querySelector<HTMLElement>(`[data-product-link="${CSS.escape(slug)}"]`)
+        : trigger ?? null;
+      window.history.replaceState({ alvaBag: true }, '', window.location.href);
+      lastOverlaySlug.current = null;
+      setRequestedSlug(null);
+      setActiveOverlay(null);
+    } else {
+      bagReturnSlug.current = null;
+      bagTrigger.current = trigger ?? null;
+      window.history.pushState({ alvaBag: true }, '', window.location.href);
+    }
     bagHistoryOpen.current = true;
     setBagOpen(true);
     closeMenu();
-  }, [closeMenu]);
+  }, [activeOverlay, closeMenu]);
   const closeBag = useCallback(() => {
     if (bagHistoryOpen.current && !bagClosing.current) {
       bagClosing.current = true;

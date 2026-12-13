@@ -56,3 +56,7 @@
   .drawer { --bag-inline-padding: 16px; }
   .line { grid-template-columns: minmax(55px, 70px) minmax(0, 1fr) auto; gap: 8px; }
 }
+@media (max-height: 480px) {
+  .drawer { grid-template-rows: auto auto auto; align-content: start; overflow-y: auto; }
+  .drawer .items { overflow: visible; }
+}

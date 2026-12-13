@@ -37,7 +37,7 @@ export function BagFeedback() {
     return <p role="status" className={styles.notice}>{bag.loading ? 'Carregando sua sacola…' : 'Atualizando sua sacola…'}</p>;
   }
   const staleSession = canDiscardSession(bag.issue);
-  const locked = !staleSession && (bag.cart?.locked === true || bag.issue === 'cart_locked');
+  const locked = !staleSession && bag.issue !== 'cookie_lost' && (bag.cart?.locked === true || bag.issue === 'cart_locked');
   const issue = bag.issue ?? (locked ? 'cart_locked' : undefined);
   if (!issue) return null;
   const canDiscard = !bag.pending && staleSession;
