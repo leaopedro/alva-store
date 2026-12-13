@@ -5,8 +5,8 @@ test('foundation renders honest fixture status through two services', async ({ p
     if (new URL(incoming.url()).origin !== 'http://127.0.0.1:3100') externalRequests.push(incoming.url());
   });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Loja em preparação.' })).toBeVisible();
-  await expect(page.getByText('Ambiente de demonstração. Produtos e preços ilustrativos.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Verão no Rosa.' })).toBeVisible();
+  await expect(page.getByText('Ambiente de demonstração. Produtos e preços ilustrativos.').first()).toBeVisible();
   const catalog = await request.get('/api/catalog');
   expect(catalog.status()).toBe(200);
   expect(catalog.headers()['cache-control']).toContain('no-store');

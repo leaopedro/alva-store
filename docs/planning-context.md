@@ -2,6 +2,8 @@
 
 Status: implementation activated on 2026-12-10. The user explicitly instructed: “Read /Users/pedro/Projects/alva/HANDOFF-orchestrator-prompt.md and execute it as ALVA’s implementation orchestrator. Follow its authority, sequencing, delegation and verification rules.” This transitions D09's historical planning-only scope to authorized local, reversible implementation, dependency installation, repository setup and verification. Account creation, subscriptions, provider-side changes, charges/refunds, external messages and public deployment retain separate authorization boundaries. See [execution state](execution-state.md).
 
+The same explicit instruction was renewed on 2026-12-11. Existing D13 authorization persists; no later provider, spending, transaction, external-message or publication authorization was supplied. Phase 0's local preparation acceptance and continuing fixture implementation are recorded in execution state. O04–O11 remain unanswered except for the earlier resolved choices already indexed here.
+
 ## 1. Authority and scope
 
 The functional authority is [ALVA_Especificacao_UI_UX_Funcional.md](../ALVA_Especificacao_UI_UX_Funcional.md), including its existing `CA-*`, `E2E-*`, and S01-S14 identifiers. The `(1)` copy is identical and is not a second authority. Later explicit user decisions below supersede conflicting suggestions in that specification. Proposed choices remain proposed until answered.
@@ -25,6 +27,7 @@ The original requested deliverables were a lower-level technical design and an i
 | D11 | Use provider-hosted confirmation and order status for v1. | This resolves the S09 ownership choice; actual guest access, pending payment, refresh and recovery remain provider-proof gates. |
 | D12 | Use standard variants and ordinary independently stocked fixed sets. | No mix-and-match builder or native kit dependency in v1. Real product mappings still need evidence. |
 | D13 | Execute the project handoff as ALVA's implementation orchestrator (2026-12-10). | Local reversible implementation and verification are authorized under the handoff's sequencing, delegation and independent gates; D09 remains historical. No spending, provider mutation, real transaction, external message or public release authorization is implied. |
+| D14 | Fix the disabled local storefront controls after the T13 verification findings (2026-12-12). | Authorizes browser-local fixture favorites and a demo bag sufficient to exercise navigation, selection, and state preservation as a bounded T13 repair. This does not authorize provider-backed cart work, checkout, payment, or any real transaction, and it does not claim T20–T23 complete. |
 
 Nuvemshop is the leading commerce candidate, not a confirmed eligible subscription. Vercel + Railway are selected hosts. The user accepted hosted S09 and ordinary product modeling, then superseded the earlier framework/hosting recommendation with D10. No infrastructure has been provisioned.
 
@@ -134,7 +137,7 @@ Choices O01-O03 are now resolved as recorded below; capability evidence remains 
 | O07 | Catalog/SKU count, variant counts, stock, photos, descriptions, materials, real prices and size tables. | Store owner supplies approved samples and launch data. | Catalog limits, data onboarding and commercial release. Fixture development can remain explicit. |
 | O08 | Newsletter: retain real signup at launch or defer it (deferral was recommended but unanswered). | User scope decision. | S13 implementation/release scope. Preserve source inclusion until explicitly changed. |
 | O09 | Pix reservation/expiry/release; card installments; cancellation/refund stock effects; double checkout behavior. | Owner approves commercial policy after provider/connector capabilities are proven. | Transactional integration acceptance and sales launch. No invented durations or terms. |
-| O10 | Domain, operational owner/substitute, real contact channels, policies, font license and actual merchandise media. | Pedro/ALVA supplies approved material and responsible people. | Production identity, visual acceptance, operations and launch. |
+| O10 | Domain, operational owner/substitute, real contact channels, policies, font license and actual merchandise media. | Partial approval 2026-12-12: user approved the supplied concept sheets for local fixture/reference visuals only and the existing Palatino/Georgia system fallback for Phase 1 visual acceptance. This does not grant production merchandise-media rights or a font redistribution license. Remaining O10 facts/material stay with Pedro/ALVA. | Production identity, operations and launch; production visual/media rights remain open. |
 | O11 | Numeric performance/availability targets, supported browser versions, formal accessibility target, and accepted order/traffic/cost-control envelope. | Owner supplies/accepts usage assumptions, test conditions, thresholds and availability impact; verify provider limits. | Final nonfunctional and budget acceptance; existing responsive and keyboard criteria still apply. |
 
 ## 6. Change control for planning

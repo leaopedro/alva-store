@@ -1,0 +1,6 @@
+.main { width: min(100%, 740px); min-height: 55vh; margin: 0 auto; padding: 80px 5% 96px; }
+.main h1 { margin-bottom: 26px; font-family: var(--font-editorial); font-size: clamp(36px, 5vw, 56px); font-weight: 400; letter-spacing: -1px; line-height: 1.1; }
+.copy { margin-bottom: 32px; }
+.copy p { margin-bottom: 16px; }
+.copy button { margin-top: 12px; }
+@media (max-width: 720px) { .main { padding-top: 54px; padding-bottom: 60px; } }
