@@ -2,7 +2,7 @@
 
 Status: implementation activated on 2026-12-10. The user explicitly instructed: “Read /Users/pedro/Projects/alva/HANDOFF-orchestrator-prompt.md and execute it as ALVA’s implementation orchestrator. Follow its authority, sequencing, delegation and verification rules.” This transitions D09's historical planning-only scope to authorized local, reversible implementation, dependency installation, repository setup and verification. Account creation, subscriptions, provider-side changes, charges/refunds, external messages and public deployment retain separate authorization boundaries. See [execution state](execution-state.md).
 
-The same explicit instruction was renewed on 2026-12-11. Existing D13 authorization persists; no later provider, spending, transaction, external-message or publication authorization was supplied. Phase 0's local preparation acceptance and continuing fixture implementation are recorded in execution state. O04–O11 remain unanswered except for the earlier resolved choices already indexed here.
+The same explicit instruction was renewed on 2026-12-11. Existing D13 authorization persists; no later provider, spending, transaction, external-message or publication authorization was supplied. Phase 0's local preparation acceptance and continuing fixture implementation are recorded in execution state. O04–O11 remain unanswered except for the earlier resolved choices already indexed here. On 2026-12-13 the owner renewed D13 for T20–T23 from the merged Phase 1 baseline, with fixture verification and separate Phase 2 review gates. T31 remains gated on Phase 2 PASS and the actual T30/O04 prerequisites.
 
 ## 1. Authority and scope
 
