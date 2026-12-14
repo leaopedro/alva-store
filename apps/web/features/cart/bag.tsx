@@ -21,7 +21,9 @@ function BagLine({ view, line }: { view: CartView; line: CartView['lines'][numbe
     const items = trigger?.closest<HTMLElement>(`.${styles.items}`);
     void cart.setQuantity(view, line.lineRef, quantity).then(confirmed => {
       if (quantity !== 0 || !confirmed || !items) return;
+      if (document.activeElement !== document.body && document.activeElement !== trigger) return;
       requestAnimationFrame(() => {
+        if (document.activeElement !== document.body && document.activeElement !== trigger) return;
         const next = items.querySelector<HTMLElement>(`.${styles.line} button:not(:disabled), button:not(:disabled), a[href]`);
         next?.focus();
       });
@@ -37,7 +39,7 @@ function BagLine({ view, line }: { view: CartView; line: CartView['lines'][numbe
       {!line.editable && <p className={styles.lineWarning}>{line.editRestriction ?? 'Este item não pode ser alterado.'}</p>}
       {line.editable && <div className={styles.itemControls}>
         <div className={styles.quantity} role="group" aria-label={`Quantidade de ${line.name}`} aria-describedby={optionId}>
-          <button type="button" aria-label={`Diminuir ${line.name}`} disabled={locked} onClick={() => changeQuantity(line.quantity - 1)}>−</button>
+          <button type="button" aria-label={`Diminuir ${line.name}`} disabled={locked} onClick={event => changeQuantity(line.quantity - 1, event.currentTarget)}>−</button>
           <output aria-label="Quantidade">{line.quantity}</output>
           <button type="button" aria-label={`Aumentar ${line.name}`} disabled={locked || !line.valid || line.quantity >= 999} onClick={() => changeQuantity(line.quantity + 1)}>+</button>
         </div>

@@ -62,7 +62,9 @@ Phase 1 fixture verification passed on `beb9052`. PR #1 merged into `main` at `8
 
 **Evidence:** deterministic state/normalization results plus browser flows including reload, multiple tabs, last-item removal and image failure. Every test's adapter mode is recorded.
 
-**Acceptance:** Fresh independent code review returned no findings, followed by `verify-work` PASS on clean implementation commit `4aeb20c63d49327616169abd5b197d47c5a961ef`. The accepted scope is the Phase 2 fixture criteria above only; provider behavior, hosted purchases/payments, production readiness and release are not accepted. See [execution state](execution-state.md#phase-2-continuation-handoff) and [review log](review-log.md#implementation-review--phase-2-t23-2026-12-13) for bound controls and limitations.
+**Previous acceptance:** Fresh independent code review and a separate acceptance review passed on clean implementation commit `4aeb20c63d49327616169abd5b197d47c5a961ef`. The accepted scope is the Phase 2 fixture criteria above only; provider behavior, hosted purchases/payments, production readiness and release are not accepted.
+
+**Follow-up candidate (2026-12-14):** The current branch adds intent-bound cart recovery, focus-race guards and deterministic cross-tab/multi-digit badge coverage. `pnpm verify` passed lint, types, 42 Vitest cases, boundary checks, production build and 40 Chromium cases; two conditional cases were skipped in the normal run. The dedicated locked-cart scenario passed 1/1. Fresh security and UI reviews found no remaining findings. A separate acceptance review on the clean current commit remains pending. See [execution state](execution-state.md#phase-2-continuation-handoff) and [review log](review-log.md#phase-2-follow-up-review-2026-12-14).
 
 ## 5. Phase 3 — qualify the provider and complete hosted purchasing
 

@@ -49,7 +49,8 @@ export function BagFeedback() {
     {bag.coolingDown && <p role="status">Aguarde antes de tentar novamente.</p>}
     <div className={styles.recoveryActions}>
       <button type="button" disabled={bag.coolingDown} onClick={() => { void cart.refresh(); }}>Consultar sacola</button>
-      {bag.canRetryWrite && !locked && <button type="button" disabled={bag.coolingDown} onClick={() => { void cart.retryWrite(); }}>Tentar alteração novamente</button>}
+      {bag.canRetryWrite && !locked && <button type="button" disabled={bag.coolingDown} onClick={() => { void cart.retryWrite(bag.pendingIntentId); }}>Tentar alteração novamente</button>}
+      {bag.pending && bag.issue === 'rate_limited' && <button type="button" disabled={bag.coolingDown} onClick={() => { void cart.abandonRejectedWrite(bag.pendingIntentId); }}>Desistir desta alteração</button>}
       {issue === 'cookie_lost' && !bag.pending && !locked && <button type="button" onClick={() => { void cart.acknowledgeLoss(); }}>Reconhecer perda</button>}
       {canDiscard && <button type="button" disabled={bag.coolingDown} onClick={() => { void cart.discardSession(); }}>Descartar sessão de demonstração</button>}
     </div>

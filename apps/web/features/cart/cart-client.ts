@@ -14,6 +14,7 @@ export type BagSnapshot = {
   working: boolean;
   issue?: Issue;
   pending: boolean;
+  pendingIntentId?: string;
   canRetryWrite: boolean;
   coolingDown: boolean;
 };
@@ -167,12 +168,12 @@ export class CartClient {
     if (state?.generation !== marker.generation || state.intent?.id !== intent.id
       || !current.ok || !confirmsIntent(current.cart, intent)) {
       if (!current.ok && current.retryAt) this.coolDown(current.retryAt);
-      this.update({ loading: false, pending: true, canRetryWrite: false, issue: 'unconfirmed' });
+      this.update({ loading: false, pending: true, pendingIntentId: intent.id, canRetryWrite: false, issue: 'unconfirmed' });
       return false;
     }
     const { cart } = current;
     this.save(cart.context);
-    this.update({ cart, loading: false, pending: false, canRetryWrite: false, issue: cart.locked ? 'cart_locked' : undefined });
+    this.update({ cart, loading: false, pending: false, pendingIntentId: undefined, canRetryWrite: false, issue: cart.locked ? 'cart_locked' : undefined });
     return true;
   }
 
@@ -180,8 +181,16 @@ export class CartClient {
     const intent = state?.intent;
     if (!result.ok) {
       if (result.retryAt) this.coolDown(result.retryAt);
+      const rejectedSessionLost = Boolean(intent?.rejected && state && canDiscardSession(result.issue));
+      if (rejectedSessionLost) this.save(state!.context);
       const issue = !state && canDiscardSession(result.issue) ? 'storage_lost' : result.issue;
-      this.update({ loading: false, pending: Boolean(intent), canRetryWrite: false, issue: intent ? 'unconfirmed' : issue });
+      this.update({
+        loading: false,
+        pending: Boolean(intent) && !rejectedSessionLost,
+        pendingIntentId: intent && !rejectedSessionLost ? intent.id : undefined,
+        canRetryWrite: false,
+        issue: intent && !rejectedSessionLost ? intent.rejected ? 'rate_limited' : 'unconfirmed' : issue,
+      });
       return;
     }
     const { cart } = result;
@@ -195,14 +204,15 @@ export class CartClient {
           issue: cart.context === state.context && cart.locked ? 'cart_locked' : intent.rejected ? 'rate_limited' : 'unconfirmed',
           loading: false,
           pending: true,
+          pendingIntentId: intent.id,
           canRetryWrite: canReplay(cart, intent),
         });
       }
       return;
     }
-    const knownContext = state?.context ?? this.lastState?.context;
+    const knownContext = state ? state.context : this.lastState?.context;
     if (knownContext && cart.context === null) {
-      this.update({ loading: false, issue: 'cookie_lost' });
+      this.update({ loading: false, pending: false, pendingIntentId: undefined, canRetryWrite: false, issue: 'cookie_lost' });
       return;
     }
     if (!state && cart.context) {
@@ -231,6 +241,12 @@ export class CartClient {
         const cart = result.ok && (!pending || result.cart.context === pending.context) ? result.cart : this.snapshot.cart;
         this.update({ cart, loading: false, issue: 'storage', canRetryWrite: false });
       }
+      return;
+    }
+    const intent = state?.intent;
+    if (intent?.retryAt && intent.retryAt > Date.now()) {
+      this.coolDown(intent.retryAt);
+      this.update({ loading: false, pending: true, pendingIntentId: intent.id, canRetryWrite: false, issue: intent.rejected ? 'rate_limited' : 'unconfirmed' });
       return;
     }
     const result = await requestCart();
@@ -289,7 +305,7 @@ export class CartClient {
     return this.withLock(async () => {
       const state = this.state();
       if (state?.intent) {
-        this.update({ issue: 'unconfirmed', pending: true });
+        this.update({ issue: 'unconfirmed', pending: true, pendingIntentId: state.intent.id });
         return false;
       }
       const read = await requestCart();
@@ -356,7 +372,7 @@ export class CartClient {
   private async commit(context: string | null, intent: CartIntent, reviewToken: string | null, previouslyUncertain = false) {
     const sent = { ...intent, rejected: false, retryAt: undefined };
     const marker = this.save(context, sent);
-    this.update({ pending: true, canRetryWrite: false, issue: undefined });
+    this.update({ pending: true, pendingIntentId: sent.id, canRetryWrite: false, issue: undefined });
     const result = await sendIntent(sent, reviewToken);
     if (this.state()?.generation !== marker.generation) {
       this.update({ issue: 'unconfirmed' });
@@ -372,18 +388,23 @@ export class CartClient {
       return false;
     } else if (!result.ok && result.rejected && !previouslyUncertain) {
       this.save(context);
-      this.update({ issue: result.issue, pending: false });
+      this.update({ issue: result.issue, pending: false, pendingIntentId: undefined });
       return false;
     }
     this.update({ issue: 'unconfirmed' });
     return false;
   }
 
-  async retryWrite() {
-    return this.withLock(async () => {
+  async retryWrite(expectedIntentId?: string) {
+    let refreshAfterLock = false;
+    const retried = await this.withLock(async () => {
       const state = this.state();
       const intent = state?.intent;
-      if (!intent) return false;
+      if (!intent || intent.id !== expectedIntentId) {
+        refreshAfterLock = true;
+        if (intent) this.update({ pending: true, pendingIntentId: intent.id, canRetryWrite: false, issue: intent.rejected ? 'rate_limited' : 'unconfirmed' });
+        return false;
+      }
       if (intent.retryAt && Date.now() < intent.retryAt) {
         this.coolDown(intent.retryAt);
         return false;
@@ -397,6 +418,33 @@ export class CartClient {
       if (!result.ok || confirmsIntent(result.cart, intent) || !canReplay(result.cart, intent)) return false;
       return this.commit(state.context, intent, result.cart.reviewToken, !intent.rejected);
     });
+    if (refreshAfterLock) void this.refresh();
+    return retried;
+  }
+
+  async abandonRejectedWrite(expectedIntentId?: string) {
+    let refreshAfterLock = false;
+    const abandoned = await this.withLock(async () => {
+      const state = this.state();
+      if (!state?.intent?.rejected || state.intent.id !== expectedIntentId) {
+        refreshAfterLock = !state?.intent || state.intent.id !== expectedIntentId;
+        if (state?.intent) this.update({ pending: true, pendingIntentId: state.intent.id, canRetryWrite: false, issue: state.intent.rejected ? 'rate_limited' : 'unconfirmed' });
+        return false;
+      }
+      if (state.intent.retryAt && Date.now() < state.intent.retryAt) {
+        this.coolDown(state.intent.retryAt);
+        this.update({ loading: false, pending: true, canRetryWrite: false, issue: 'rate_limited' });
+        return false;
+      }
+      const marker = this.save(state.context);
+      this.update({ pending: false, pendingIntentId: undefined, canRetryWrite: false, issue: undefined });
+      const result = await requestCart();
+      if (this.state()?.generation !== marker.generation) return false;
+      await this.handleRead(result, marker);
+      return true;
+    });
+    if (refreshAfterLock) void this.refresh();
+    return abandoned;
   }
 
   async acknowledgeLoss() {

@@ -61,14 +61,149 @@ test('T20 / E2E-12–14: favorites cross cards, detail, filtered navigation and 
 
   await page.goto('/produto/argolas-lua');
   await page.getByRole('button', { name: 'Adicionar aos favoritos: Argolas Lua' }).click();
+  await expect(page.getByRole('button', { name: 'Remover dos favoritos: Argolas Lua' })).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/colecao?categoria=pratas');
   await expect(page.getByRole('button', { name: 'Remover dos favoritos: Argolas Lua' })).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/favoritos');
   await expect(page.getByRole('article')).toHaveCount(2);
-  await page.getByRole('button', { name: 'Remover dos favoritos: Argolas Lua' }).click();
-  await page.getByRole('button', { name: 'Remover dos favoritos: Biquíni Solar' }).click();
+  const removeLua = page.getByRole('button', { name: 'Remover dos favoritos: Argolas Lua' });
+  await removeLua.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Remover dos favoritos: Biquíni Solar' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Você ainda não tem favoritos.' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Ver produtos', exact: true })).toHaveAttribute('href', '/colecao');
+  await expect(page.getByRole('link', { name: 'Ver produtos', exact: true })).toBeFocused();
+});
+
+test('T20: concurrent favorite changes in separate tabs preserve both products', async ({ page, context }) => {
+  const second = await context.newPage();
+  const third = await context.newPage();
+  await Promise.all([page.goto('/colecao'), second.goto('/colecao'), third.goto('/colecao')]);
+  await page.evaluate(() => {
+    let release!: () => void;
+    let resolveHeld!: () => void;
+    const held = new Promise<void>(resolve => { resolveHeld = resolve; });
+    const request = navigator.locks.request('alva-favorites', async () => {
+      resolveHeld();
+      await new Promise<void>(resolve => { release = resolve; });
+    });
+    (window as typeof window & { favoriteLock?: { held: Promise<void>; release: () => void; request: Promise<void> } }).favoriteLock = {
+      held,
+      release: () => release(),
+      request,
+    };
+  });
+  await page.evaluate(() => (window as typeof window & { favoriteLock?: { held: Promise<void> } }).favoriteLock?.held);
+  await Promise.all([
+    page.getByRole('button', { name: 'Adicionar aos favoritos: Biquíni Solar' }).click(),
+    second.getByRole('button', { name: 'Adicionar aos favoritos: Argolas Lua' }).click(),
+    third.getByRole('button', { name: 'Adicionar aos favoritos: Biquíni Solar' }).click(),
+  ]);
+  await page.evaluate(() => (window as typeof window & { favoriteLock?: { release: () => void } }).favoriteLock?.release());
+  await Promise.all([
+    expect(page.getByText('Adicionado aos favoritos.', { exact: true })).toBeVisible(),
+    expect(second.getByText('Adicionado aos favoritos.', { exact: true })).toBeVisible(),
+    expect(third.getByText('Adicionado aos favoritos.', { exact: true })).toBeVisible(),
+  ]);
+  await expect(page.getByRole('button', { name: 'Remover dos favoritos: Biquíni Solar' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Remover dos favoritos: Argolas Lua' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('alva-demo-favorites-v1') ?? '[]') as string[]).sort())).toEqual(['fixture-product-lua', 'fixture-product-solar']);
+  await second.reload();
+  await expect(second.getByRole('button', { name: 'Remover dos favoritos: Biquíni Solar' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(second.getByRole('button', { name: 'Remover dos favoritos: Argolas Lua' })).toHaveAttribute('aria-pressed', 'true');
+  await page.evaluate(() => {
+    let release!: () => void;
+    let resolveHeld!: () => void;
+    const held = new Promise<void>(resolve => { resolveHeld = resolve; });
+    const request = navigator.locks.request('alva-favorites', async () => {
+      resolveHeld();
+      await new Promise<void>(resolve => { release = resolve; });
+    });
+    (window as typeof window & { favoriteLock?: { held: Promise<void>; release: () => void; request: Promise<void> } }).favoriteLock = {
+      held,
+      release: () => release(),
+      request,
+    };
+  });
+  await page.evaluate(() => (window as typeof window & { favoriteLock?: { held: Promise<void> } }).favoriteLock?.held);
+  await Promise.all([
+    page.getByRole('button', { name: 'Remover dos favoritos: Biquíni Solar' }).click(),
+    third.getByRole('button', { name: 'Remover dos favoritos: Biquíni Solar' }).click(),
+  ]);
+  await page.evaluate(() => (window as typeof window & { favoriteLock?: { release: () => void } }).favoriteLock?.release());
+  await Promise.all([
+    expect(page.getByText('Removido dos favoritos.', { exact: true })).toBeVisible(),
+    expect(third.getByText('Removido dos favoritos.', { exact: true })).toBeVisible(),
+  ]);
+  await expect(page.getByRole('button', { name: 'Adicionar aos favoritos: Biquíni Solar' })).toHaveAttribute('aria-pressed', 'false');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('alva-demo-favorites-v1') ?? '[]'))).toEqual(['fixture-product-lua']);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Adicionar aos favoritos: Biquíni Solar' })).toHaveAttribute('aria-pressed', 'false');
+  await second.close();
+  await third.close();
+});
+
+test('T20: a delayed favorite removal does not steal focus after the shopper moves on', async ({ page }) => {
+  await page.goto('/produto/biquini-solar');
+  await page.getByRole('button', { name: 'Adicionar aos favoritos: Biquíni Solar' }).click();
+  await expect(page.getByRole('button', { name: 'Remover dos favoritos: Biquíni Solar' })).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/favoritos');
+  await page.evaluate(() => {
+    let release!: () => void;
+    let resolveHeld!: () => void;
+    const held = new Promise<void>(resolve => { resolveHeld = resolve; });
+    const request = navigator.locks.request('alva-favorites', async () => {
+      resolveHeld();
+      await new Promise<void>(resolve => { release = resolve; });
+    });
+    (window as typeof window & { favoriteLock?: { held: Promise<void>; release: () => void; request: Promise<void> } }).favoriteLock = {
+      held,
+      release: () => release(),
+      request,
+    };
+  });
+  await page.evaluate(() => (window as typeof window & { favoriteLock?: { held: Promise<void> } }).favoriteLock?.held);
+  const remove = page.getByRole('button', { name: 'Remover dos favoritos: Biquíni Solar' });
+  await remove.focus();
+  await page.keyboard.press('Enter');
+  const next = page.getByRole('link', { name: 'Novidades' });
+  await next.focus();
+  await page.evaluate(() => (window as typeof window & { favoriteLock?: { release: () => void } }).favoriteLock?.release());
+  await expect(page.getByRole('heading', { name: 'Você ainda não tem favoritos.' })).toBeVisible();
+  await expect(next).toBeFocused();
+});
+
+test('T20: delayed removal moves focus out of a favorite card that is removed', async ({ page }) => {
+  await page.goto('/colecao');
+  await page.getByRole('button', { name: 'Adicionar aos favoritos: Biquíni Solar' }).click();
+  await expect(page.getByRole('button', { name: 'Remover dos favoritos: Biquíni Solar' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Adicionar aos favoritos: Argolas Lua' }).click();
+  await expect(page.getByRole('button', { name: 'Remover dos favoritos: Argolas Lua' })).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/favoritos');
+  await expect(page.getByRole('article')).toHaveCount(2);
+  await page.evaluate(() => {
+    let release!: () => void;
+    let resolveHeld!: () => void;
+    const held = new Promise<void>(resolve => { resolveHeld = resolve; });
+    const request = navigator.locks.request('alva-favorites', async () => {
+      resolveHeld();
+      await new Promise<void>(resolve => { release = resolve; });
+    });
+    (window as typeof window & { favoriteLock?: { held: Promise<void>; release: () => void; request: Promise<void> } }).favoriteLock = {
+      held,
+      release: () => release(),
+      request,
+    };
+  });
+  await page.evaluate(() => (window as typeof window & { favoriteLock?: { held: Promise<void> } }).favoriteLock?.held);
+  const solarCard = page.getByRole('article', { name: 'Biquíni Solar' });
+  await solarCard.getByRole('button', { name: 'Remover dos favoritos: Biquíni Solar' }).focus();
+  await page.keyboard.press('Enter');
+  await solarCard.getByRole('link', { name: 'Biquíni Solar', exact: true }).focus();
+  await page.evaluate(() => (window as typeof window & { favoriteLock?: { release: () => void } }).favoriteLock?.release());
+  await expect(page.getByRole('article')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Remover dos favoritos: Argolas Lua' })).toBeFocused();
 });
 
 test('T20 / T22: denied local storage leaves favorites usable and protects bag edits', async ({ page }) => {
@@ -142,6 +277,57 @@ test('T21 / E2E-08–11 and 14: canonical drawer, exact arithmetic, badge, reloa
   await expect(page.getByRole('button', { name: 'Finalizar compra' })).toHaveCount(0);
   await checkBadge(page, 0);
   expect((await read(page.context())).subtotal.minor).toBe(0);
+});
+
+test('T21: multi-digit unit badge fits on mobile and desktop', async ({ page }) => {
+  await addSolar(page);
+  for (let units = 2; units <= 12; units++) {
+    await drawer(page).getByRole('button', { name: 'Aumentar Biquíni Solar' }).click();
+    await expect(drawer(page).getByRole('heading', { name: `Sua sacola (${units})` })).toBeVisible();
+  }
+  const bagLink = page.getByRole('link', { name: 'Sacola (12)', exact: true });
+  const badge = bagLink.locator('span').last();
+  await expect(badge).toHaveText('12');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await fs.mkdir(evidence, { recursive: true });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(bagLink).toBeVisible();
+    await expect(badge).toBeVisible();
+    await expect(badge).toHaveCSS('display', 'grid');
+    const box = await badge.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(20);
+    expect(await badge.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await page.screenshot({ path: `${evidence}/bag-badge-12-${width}.png`, animations: 'disabled' });
+  }
+  await bagLink.focus();
+  await page.keyboard.press('Enter');
+  await expect(drawer(page)).toBeVisible();
+  await drawer(page).getByRole('button', { name: 'Remover', exact: true }).click();
+  await expect(drawer(page).getByRole('heading', { name: 'Sua sacola está vazia.' })).toBeVisible();
+});
+
+test('T22: delayed bag removal preserves focus when the shopper moves to the drawer close button', async ({ page }) => {
+  await addSolar(page);
+  let releaseWrite!: () => void;
+  let resolveWriteStarted!: () => void;
+  const writeStarted = new Promise<void>(resolve => { resolveWriteStarted = resolve; });
+  await page.route('**/api/cart/lines/*', async route => {
+    resolveWriteStarted();
+    await new Promise<void>(resolve => { releaseWrite = resolve; });
+    await route.continue();
+  });
+  const dialog = drawer(page);
+  const remove = dialog.getByRole('button', { name: 'Remover', exact: true });
+  const close = dialog.getByRole('button', { name: 'Fechar sacola' });
+  await remove.focus();
+  await page.keyboard.press('Enter');
+  await writeStarted;
+  await close.focus();
+  releaseWrite();
+  await expect(dialog.getByRole('heading', { name: 'Sua sacola está vazia.' })).toBeVisible();
+  await expect(close).toBeFocused();
 });
 
 test('T23: isolated browser contexts retain distinct private carts through interleaved errors and writes', async ({ browser }) => {
@@ -396,6 +582,12 @@ test('T22: bounded Retry-After and a broken image preserve the bag and deliberat
   await page.route('**/fixtures/biquini-solar.webp', route => route.abort());
   await page.goto('/sacola');
   await expect(page.getByText('Imagem indisponível.')).toBeVisible();
+  let cartReads = 0;
+  await page.route('**/api/cart', async route => {
+    if (route.request().method() === 'GET') cartReads++;
+    await route.continue();
+  });
+  await expect(page.getByRole('button', { name: 'Aumentar Biquíni Solar' })).toBeVisible();
   const targets: number[] = [];
   await page.route('**/api/cart/lines/*', async route => {
     targets.push(route.request().postDataJSON().quantity as number);
@@ -410,11 +602,39 @@ test('T22: bounded Retry-After and a broken image preserve the bag and deliberat
   await expect(consult).toBeDisabled();
   await expect(page.getByRole('heading', { name: 'Sua sacola (1)' })).toBeVisible();
   expect(targets).toEqual([2]);
+  const persistedRetryAt = await page.evaluate(() => JSON.parse(localStorage.getItem('alva-cart-state-v1') ?? '{}').intent?.retryAt as number | undefined);
+  expect(persistedRetryAt).toBeGreaterThan(Date.now());
+  const readsBeforeReload = cartReads;
+  await page.reload();
+  await expect(page.getByText('Aguarde um momento antes de consultar a sacola novamente.', { exact: true })).toBeVisible();
+  expect(cartReads).toBe(readsBeforeReload);
   await expect(consult).toBeEnabled();
   await consult.click();
   await page.getByRole('button', { name: 'Tentar alteração novamente' }).click();
   await expect(page.getByRole('heading', { name: 'Sua sacola (2)' })).toBeVisible();
   expect(targets).toEqual([2, 2]);
+});
+
+test('T22: a definitively rejected write can be abandoned to recover from cookie loss', async ({ page }) => {
+  await addSolar(page);
+  const second = await page.context().newPage();
+  await second.goto('/sacola');
+  await expect(second.getByRole('button', { name: 'Remover' })).toBeVisible();
+  await page.route('**/api/cart/lines/*', route => route.fulfill({ status: 429, body: 'fixture edge rate limit', headers: { 'Retry-After': '1' } }));
+  await drawer(page).getByRole('button', { name: 'Aumentar Biquíni Solar' }).click();
+  await expect(page.getByRole('button', { name: 'Desistir desta alteração' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Desistir desta alteração' })).toBeEnabled();
+  await page.context().clearCookies({ name: CART_COOKIE_NAME });
+  await drawer(page).getByRole('button', { name: 'Consultar sacola' }).click();
+  await expect(drawer(page).getByRole('button', { name: 'Desistir desta alteração' })).toBeVisible();
+  await drawer(page).getByRole('button', { name: 'Desistir desta alteração' }).click();
+  await expect(drawer(page).getByRole('button', { name: 'Reconhecer perda' })).toBeVisible();
+  await expect(second.getByRole('button', { name: 'Reconhecer perda' })).toBeVisible();
+  await drawer(page).getByRole('button', { name: 'Reconhecer perda' }).click();
+  await expect(drawer(page).getByRole('heading', { name: 'Sua sacola está vazia.' })).toBeVisible();
+  await expect(drawer(page).getByRole('button', { name: 'Aumentar Biquíni Solar' })).toHaveCount(0);
+  await expect(second.getByRole('heading', { name: 'Sua sacola está vazia.' })).toBeVisible();
+  await second.close();
 });
 
 test('T22: missing and locked responses remain explicit and preserve prior visible items', async ({ page }) => {
@@ -590,6 +810,12 @@ test('E2E-24: keyboard bag focus returns to quick detail and to a visible trigge
   await page.setViewportSize({ width: 1200, height: 844 });
   await page.keyboard.press('Escape');
   await expect(page.getByRole('link', { name: 'Sacola (1)', exact: true })).toBeFocused();
+  await page.getByRole('link', { name: 'Sacola (1)', exact: true }).click();
+  await expect(drawer(page)).toBeVisible();
+  await drawer(page).getByRole('button', { name: 'Diminuir Biquíni Solar' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(drawer(page).getByRole('heading', { name: 'Sua sacola está vazia.' })).toBeVisible();
+  await expect(drawer(page).getByRole('button', { name: 'Ver produtos' })).toBeFocused();
   await addSolar(page);
   await expect(drawer(page).getByText('Adicionado à sacola.', { exact: true })).toBeVisible();
   const remove = drawer(page).getByRole('button', { name: 'Remover' });

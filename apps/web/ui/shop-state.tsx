@@ -6,6 +6,7 @@ import styles from './shop-state.module.css';
 
 type FavoriteSnapshot = { ids: string[]; ready: boolean; persistent: boolean };
 const FAVORITES_KEY = 'alva-demo-favorites-v1';
+const FAVORITES_LOCK = 'alva-favorites';
 const initialFavorites: FavoriteSnapshot = { ids: [], ready: false, persistent: true };
 
 function readFavorites(): FavoriteSnapshot {
@@ -27,7 +28,7 @@ type ShopState = {
   favorites: string[];
   favoritesReady: boolean;
   favoritesPersistent: boolean;
-  toggleFavorite: (productId: string) => void;
+  toggleFavorite: (productId: string, desired: boolean, onRemoved?: () => void) => void;
   bag: BagSnapshot;
   cart: CartClient;
 };
@@ -61,19 +62,35 @@ export function ShopStateProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [feedback]);
 
-  function toggleFavorite(productId: string) {
-    const stored = readFavorites();
-    const current = favoriteRef.current;
-    const ids = current.ready && !current.persistent ? current.ids : stored.persistent ? stored.ids : current.ids;
-    const removing = ids.includes(productId);
-    const next = removing ? ids.filter(id => id !== productId) : [...ids, productId];
-    let persistent = true;
-    try { localStorage.setItem(FAVORITES_KEY, JSON.stringify(next)); } catch { persistent = false; }
-    const snapshot = { ids: next, ready: true, persistent };
-    favoriteRef.current = snapshot;
-    setFavorites(snapshot);
-    const message = removing ? 'Removido dos favoritos.' : 'Adicionado aos favoritos.';
-    setFeedback({ message: persistent ? message : `${message} Os favoritos só ficam disponíveis enquanto esta página estiver aberta.` });
+  function toggleFavorite(productId: string, desired: boolean, onRemoved?: () => void) {
+    const apply = (allowPersistence: boolean) => {
+      const stored = readFavorites();
+      const current = favoriteRef.current;
+      const ids = current.ready && !current.persistent ? current.ids : stored.persistent ? stored.ids : current.ids;
+      const exists = ids.includes(productId);
+      const removing = !desired && exists;
+      const next = desired ? exists ? ids : [...ids, productId] : removing ? ids.filter(id => id !== productId) : ids;
+      let persistent = allowPersistence;
+      if (allowPersistence) {
+        try { localStorage.setItem(FAVORITES_KEY, JSON.stringify(next)); } catch { persistent = false; }
+      }
+      const snapshot = { ids: next, ready: true, persistent };
+      if (removing) onRemoved?.();
+      favoriteRef.current = snapshot;
+      setFavorites(snapshot);
+      const message = desired ? 'Adicionado aos favoritos.' : 'Removido dos favoritos.';
+      const persistenceNotice = allowPersistence
+        ? ' Os favoritos só ficam disponíveis enquanto esta página estiver aberta.'
+        : ' Sem coordenação segura entre abas, os favoritos só ficam disponíveis enquanto esta página estiver aberta.';
+      setFeedback({ message: persistent ? message : `${message}${persistenceNotice}` });
+    };
+    if (!navigator.locks) {
+      apply(false);
+      return;
+    }
+    void navigator.locks.request(FAVORITES_LOCK, () => apply(true)).catch(() => {
+      setFeedback({ message: 'Não foi possível atualizar os favoritos. Tente novamente.' });
+    });
   }
 
   return <ShopStateContext.Provider value={{
