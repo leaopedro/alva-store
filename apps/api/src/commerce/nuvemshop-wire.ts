@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { CatalogQuery } from '@alva/contracts';
+import { ProductSchema, type CatalogQuery, type Product } from '@alva/contracts';
 
 /** Public Storefront API wire shapes only. This module performs no network I/O. */
 export const NUVEMSHOP_STOREFRONT_VERSION = '2026-11' as const;
@@ -234,4 +234,42 @@ export function mapNuvemshopId(id: number): string {
 /** Direct handle lookup can return unlisted products; expose only published, visible items. */
 export function isNuvemshopProductPublic(product: NuvemshopProduct): boolean {
   return product.published && product.visibility === 'visible';
+}
+
+/** Project parsed provider variants after the caller establishes the Store currency. */
+export function mapNuvemshopVariants(product: NuvemshopProduct, currency: string): Product['variants'] {
+  if (!isNuvemshopProductPublic(product)) throw new Error('Provider product is not public.');
+  const optionNames = product.attributes.map(name => name.trim());
+  if (optionNames.some(name => !name) || new Set(optionNames).size !== optionNames.length) {
+    throw new Error('Provider option names are missing or ambiguous.');
+  }
+
+  const ids = new Set<number>();
+  const selections = new Set<string>();
+  const variants = product.variants.map(variant => {
+    if (variant.product_id !== product.id || ids.has(variant.id)) throw new Error('Provider variant identity is ambiguous.');
+    ids.add(variant.id);
+    if (!variant.sku?.trim()) throw new Error('Provider variant SKU is missing.');
+
+    const values = variant.values.map(value => value.trim());
+    const selection = JSON.stringify(values);
+    if (values.length !== optionNames.length || values.some(value => !value) || selections.has(selection)) {
+      throw new Error('Provider variant selection is missing or ambiguous.');
+    }
+    selections.add(selection);
+    const options = optionNames.map((name, index) => ({ name, value: values[index]! }));
+    // The detail control needs a visible label for a product with a single optionless variant.
+    if (options.length === 0) options.push({ name: 'Opção', value: 'Único' });
+
+    const price = variant.promotional_price ?? variant.price;
+    if (price === null) throw new Error('Provider variant price is missing.');
+    const mappedPrice = mapNuvemshopMoney(price, currency);
+    if (mappedPrice.minor <= 0) throw new Error('Provider variant price is not purchasable.');
+    if (variant.stock_management && variant.stock === null) throw new Error('Managed provider stock is missing.');
+    return {
+      id: mapNuvemshopId(variant.id), sku: variant.sku, options, price: mappedPrice,
+      availability: !variant.stock_management || variant.stock === null || variant.stock > 0 ? 'available' : 'unavailable',
+    };
+  });
+  return ProductSchema.shape.variants.parse(variants);
 }
