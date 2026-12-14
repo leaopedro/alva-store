@@ -4,7 +4,7 @@ Read `HANDOFF-orchestrator-prompt.md` and the project authority documents it nam
 
 ## Verification
 
-Read `docs/verification.md` and its relevant coverage links before selecting checks. Use existing native controls; record observed results and material gaps. The implementation plan's phase gates require separate independent code review followed by `verify-work`; an implementer's report is not acceptance evidence.
+Read `docs/verification.md` and its relevant coverage links before selecting checks. Use existing native controls; record observed results and material gaps. Phase gates require separate independent code review followed by independent acceptance evidence. For Phase 2, the owner waived a dedicated verifier mechanism on 2026-12-14; use the recorded independent evidence assessment as the acceptance result. An implementer's report is not acceptance evidence.
 
 ## ALVA session tooling
 

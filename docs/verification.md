@@ -1,6 +1,6 @@
 # Project verification
 
-Read `AGENTS.md`, `docs/implementation-plan.md` and this guide before selecting checks. The plan is the phase acceptance map; the functional specification owns customer behavior; `docs/architecture.md` owns technical boundaries. Fixture checks prove fixture behavior only. T03/T13/T23/T33/T43/T53 each require independent code review followed by the current `verify-work` skill; do not treat test output or author attestation as a PASS.
+Read `AGENTS.md`, `docs/implementation-plan.md` and this guide before selecting checks. The plan is the phase acceptance map; the functional specification owns customer behavior; `docs/architecture.md` owns technical boundaries. Fixture checks prove fixture behavior only. T03/T13/T33/T43/T53 require independent code review followed by the current acceptance review process; do not treat test output or author attestation as a PASS. For T23, the owner waived the dedicated verifier mechanism on 2026-12-14; the independent evidence assessment recorded in `docs/review-log.md` is the Phase 2 acceptance result.
 
 The maintained [configuration and compatibility baseline](configuration.md) records local bindings, secret locations, supported pairs and promotion/restoration boundaries. Hosted entries remain explicitly unprovisioned.
 
