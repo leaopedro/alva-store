@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { CommerceRateLimitedError, CommerceUnavailableError, type CommerceAdapter } from './adapter.js';
 import { baselineFixtureProducts, hostileFixtureProduct } from './fixture-data.js';
 
-export const FixtureScenarioSchema = z.enum(['normal', 'out-of-stock', 'price-change', 'missing-image', 'empty', 'error', 'rate-limited', 'hostile']);
+export const FixtureScenarioSchema = z.enum(['normal', 'out-of-stock', 'price-change', 'missing-image', 'empty', 'error', 'rate-limited', 'hostile', 'cart-locked']);
 export type FixtureScenario = z.infer<typeof FixtureScenarioSchema>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -57,6 +57,7 @@ export function createFixtureAdapter(scenario: FixtureScenario = 'normal'): Comm
   }
   return {
     mode: 'fixture',
+    fixtureCartLocked: scenario === 'cart-locked',
     async catalog(query: CatalogQuery) {
       checkScenario();
       const needle = searchable(query.q);

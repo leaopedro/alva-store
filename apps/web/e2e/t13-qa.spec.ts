@@ -94,7 +94,7 @@ test('T13 visual QA records the main routes and checks the source widths', async
   await fs.writeFile(path.join(evidenceDirectory, 'responsive-matrix.json'), `${JSON.stringify({ widths, matrix, externalRequests, pageErrors }, null, 2)}\n`);
 });
 
-test('T13 E2E-23: mobile menu, favorites, demo bag, and search are available', async ({ page }) => {
+test('T13 E2E-23: mobile menu, favorites, fixture bag, and search are available', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   const menuButton = page.getByRole('button', { name: 'Abrir menu' });
@@ -140,10 +140,11 @@ test('T13 E2E-23: mobile menu, favorites, demo bag, and search are available', a
   const addToBag = page.getByRole('button', { name: 'Adicionar à sacola' });
   await expect(addToBag).toBeEnabled();
   await addToBag.click();
-  await expect(page).toHaveURL('/sacola');
-  await expect(page.getByRole('heading', { name: 'Sua sacola (1)' })).toBeVisible();
-  await expect(page.getByText('Argolas Lua', { exact: true })).toBeVisible();
-  await expect(page.locator('main').getByText(/189,90/).first()).toBeVisible();
+  const bag = page.getByRole('dialog', { name: /Sua sacola/ });
+  await expect(bag.getByRole('heading', { name: 'Sua sacola (1)' })).toBeVisible();
+  await expect(bag.getByText('Argolas Lua', { exact: true })).toBeVisible();
+  await expect(bag.getByText(/189,90/).first()).toBeVisible();
+  await page.goto('/sacola');
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Sua sacola (1)' })).toBeVisible();
   await page.evaluate(() => localStorage.setItem('alva-demo-favorites-v1', '{malformed'));

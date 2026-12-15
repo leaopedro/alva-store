@@ -92,16 +92,19 @@ test('T12 single-option fixture is selected on direct URLs and the detail layout
     await expect(page.getByRole('heading', { name: 'Argolas Lua', level: 1 })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Único', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    const add = await page.getByRole('button', { name: 'Adicionar à sacola' }).boundingBox();
+    const option = await page.getByRole('button', { name: 'Único', exact: true }).boundingBox();
+    expect(add).not.toBeNull();
+    expect(option).not.toBeNull();
+    if (!add || !option) throw new Error('Product controls have no rendered geometry.');
+    const collision = add.x < option.x + option.width && add.x + add.width > option.x
+      && add.y < option.y + option.height && add.y + add.height > option.y;
     const metrics = await page.locator('[data-product-layout]').evaluate(layout => ({
       overflow: document.documentElement.scrollWidth > innerWidth,
       columns: getComputedStyle(layout).gridTemplateColumns.split(' ').length,
-      collision: (() => {
-        const first = layout.querySelector('[aria-describedby="demo-note"]')!.getBoundingClientRect();
-        const second = layout.querySelector('button[aria-pressed]')!.getBoundingClientRect();
-        return first.right > second.left && first.left < second.right && first.bottom > second.top && first.top < second.bottom;
-      })(),
     }));
-    expect(metrics).toEqual({ overflow: false, columns: width <= 720 ? 1 : 2, collision: false });
+    expect(metrics).toEqual({ overflow: false, columns: width <= 720 ? 1 : 2 });
+    expect(collision).toBe(false);
     if (width === 390) await page.screenshot({ path: 'apps/web/.local-evidence/t12/390-product-page.png', fullPage: true });
     if (width === 1440) await page.screenshot({ path: 'apps/web/.local-evidence/t13/1440-direct-product.png', fullPage: true });
   }

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type MouseEvent } from 'react';
 import { Icon, Logo, Sun } from './brand';
 import { storefrontBrand } from '../config/storefront-brand';
 import { categories, collectionHref } from './navigation';
@@ -10,11 +10,18 @@ import styles from './site-header.module.css';
 import { useShopState } from './shop-state';
 
 export function SiteHeader() {
-  const { activeOverlay, toggleMenu, closeMenu } = useOverlayManager();
+  const { activeOverlay, toggleMenu, closeMenu, openBag } = useOverlayManager();
   const { favorites, bag } = useShopState();
+  const units = bag.cart?.units ?? 0;
   const menuOpen = activeOverlay === 'menu';
   const menuButton = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
+
+  function handleBagLink(event: MouseEvent<HTMLAnchorElement>, returnToMenu = false) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    openBag(returnToMenu ? menuButton.current ?? event.currentTarget : event.currentTarget);
+  }
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -48,13 +55,13 @@ export function SiteHeader() {
         <div className={styles.actions}>
           <Link className={styles.iconButton} href="/busca" aria-label="Pesquisar produtos" title="Pesquisar produtos" onClick={closeMenu}><Icon name="search"/></Link>
           <Link className={`${styles.iconButton} ${styles.favorite}`} href="/favoritos" aria-label={`${storefrontBrand.copy.favoritesLabel} (${favorites.length})`} title={storefrontBrand.copy.favoritesLabel} onClick={closeMenu}><Icon name="heart"/><span className={styles.badge} aria-hidden="true">{favorites.length}</span></Link>
-          <Link className={styles.iconButton} href="/sacola" aria-label={`${storefrontBrand.copy.bagLabel} (${bag.reduce((total, line) => total + line.quantity, 0)})`} title={storefrontBrand.copy.bagLabel} onClick={closeMenu}><Icon name="bag"/><span className={styles.badge} aria-hidden="true">{bag.reduce((total, line) => total + line.quantity, 0)}</span></Link>
+          <Link className={styles.iconButton} href="/sacola" aria-label={`${storefrontBrand.copy.bagLabel} (${units})`} aria-haspopup="dialog" title={storefrontBrand.copy.bagLabel} onClick={handleBagLink} data-bag-trigger><Icon name="bag"/><span className={styles.badge} aria-hidden="true">{units}</span></Link>
         </div>
       </div>
       <nav id="mobile-menu" className={styles.mobileNav} aria-label="Menu mobile" hidden={!menuOpen}>
         {links}
         <Link href="/favoritos" onClick={closeMenu}>Meus favoritos ({favorites.length})</Link>
-        <Link href="/sacola" onClick={closeMenu}>Minha sacola ({bag.reduce((total, line) => total + line.quantity, 0)})</Link>
+        <Link href="/sacola" aria-haspopup="dialog" onClick={event => handleBagLink(event, true)}>Minha sacola ({units})</Link>
       </nav>
     </header>
   </>;

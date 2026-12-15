@@ -110,3 +110,51 @@ Following the separate T13 `verify-work` FAIL, Pedro explicitly directed the roo
 | T13-05 — Saved favorite lacks visible pressed feedback | `aria-pressed` changed but the heart remained outlined, while mobile hides the separate header shortcut. | Add a visible coral filled-heart state in catalog and product detail; assert rendered fill after keyboard activation. Fresh review pending. |
 
 Root's `pnpm verify` after the final visible pressed-state repair passed 30 Vitest cases, workspace type checks, lint, boundary checks, production builds, and 15/16 Chromium cases (the separate fixture-error scenario is skipped by the standard run and passed separately 1/1). Playwriter observed mobile keyboard favorites and visible heart fill, persisted demo bag arithmetic/reload, independent corrupted-key recovery, home CTA state retention, and search-clear state retention; no browser page errors or HTTP failures occurred, though the browser reported a CSS preload timing warning. A fresh cold code review and challenger inspected all 39 scoped paths and returned PASS with no findings. Separate T13 `verify-work` remains required; no Phase 1 PASS is claimed yet.
+
+## Implementation review — Phase 2, T23 (2026-12-13)
+
+Two fresh independent read-only reviewers covered QA/failure and commerce/security on clean `eacc2bb80936c8f93ca1e18843d880ee048d925d`. Their start/end observations matched. Both inspected the 390/1440 bag and desktop favorites captures and the bound controls. Code review requested changes. This is separate from the T23 acceptance review.
+
+| Finding | Disposition in the repair |
+| --- | --- |
+| Stale cookie after restart left no normal fixture recovery action | Explicit fixture-only discard expires invalid or missing sessions. The API refuses valid or locked cookies. The browser requires no pending intent and a subsequent empty read before enabling a later add. |
+| Receipt-bearing read could confirm a pending edit after cookie-only displacement | Revalidate the receipt through a fresh active-cookie read under the shared lock before clearing the pending intent. The delayed receipt control independently removes the cookie while the original read is held. |
+| A locked cart's successful read re-enabled the controls | Canonical fixture reads carry lock state. Dedicated fixture Chromium scenario checks consult and reload. |
+| Focus fallback could select a hidden mobile menu opener after resize | Restore to a rendered trigger, with fallback to the visible bag link. Browser coverage exercises quick detail, Tab/Escape and the breakpoint transition. |
+| Drawer was capped within the mobile layout, with no explicit inset handling | Fill mobile widths through 720px and apply safe-area inset CSS. Exercise 600px separately from the 390/1440 captures. Physical display cutouts remain outside the local Chromium evidence. |
+| Success lacked the specified brief addition message | Present `Adicionado à sacola.` inside the drawer after canonical confirmation. |
+| Source boundary check used an obsolete cart key name | Check both current API-only names. No key value is logged or recorded. |
+
+### Phase 2 review continuation
+
+The repaired candidate `20132a9817f0982c765d1dc318515080acf55d92` passed 42 Vitest and 33 normal Chromium cases, both dedicated scenarios, and the retained-browser restart check. Two fresh independent read-only reviewers observed clean start/end identity and requested the following additional changes.
+
+| Finding | Disposition at handoff |
+| --- | --- |
+| Confirmed quick-detail add suspended the detail so closing the drawer reopened it | An uncommitted history replacement is in place. Exercise one-step catalog return and focus before acceptance. |
+| Combined header and summary can collapse the items track at short heights | Implement a short-height scroll fallback and exercise item controls within it. |
+| Keyboard removal of the focused item can leave focus outside the drawer | Restore focus to the next available control or the empty-state action and assert the behavior. |
+| A stale in-memory lock blocked acknowledgment of a definitively absent cookie | Uncommitted browser repair delegates to the existing fresh empty read under lock. Exercise cookie-only loss with the prior lock still presented. |
+| A stale present cookie with no recovery record could enable discard after losing an unresolved intent | Uncommitted browser guard requires the persisted record and checks that it has no pending intent. Add the combined recovery case. |
+
+The security review found no additional defect in cooperating-tab coordination. Out-of-band HttpOnly changes after dispatch of the last authenticated read are observable on the next read. This observation boundary and physical device safe areas remain outside the observed Chromium recovery proof.
+
+Root completed the repairs and added explicit controls: product-detail addition replaces its history entry and returns focus to the catalog card; drawers use a whole-panel scroll path below 480px viewport height; confirmed keyboard removal focuses the remaining row or empty-state action; cookie loss after a prior locked read can be acknowledged only after a fresh empty read; stale present cookies require retained recovery metadata before discard. A browser case combines a truncated cookie with removed recovery metadata and confirms no discard is offered. On the clean implementation revision, `pnpm verify` passed (42 Vitest, 34 normal Chromium, lint, types, boundary check and production builds); dedicated locked-cart and direct-route error tests passed 1/1 each, and the retained-session restart probe confirmed explicit recovery plus closed ports. Root inspected the 390/1440 bag and 1440 favorites captures. Independent code review and `verify-work` were then completed as recorded below.
+
+Fresh standard-depth code review at clean HEAD `4aeb20c63d49327616169abd5b197d47c5a961ef` inspected 49/49 frozen paths; primary and challenger found no supported defect or material inspection gap. They were instructed read-only and changed no files; the host did not provide OS-enforced reviewer isolation. A separate cold `verify-work` reviewer observed the same clean start/end identity and returned PASS on the Phase 2 fixture claims only. It judged T20–T23, CA-FAV-01–03, CA-SHELL-02, CA-PDP-04/05 and fixture-limited CA-PDP-07, CA-CART-01–05, E2E-08–14, the bag/favorites portions of E2E-23–24, and fixture provenance/isolation portions of CA-CHK-01, CA-CONF-01 and CA-NEWS-03. `PR not consulted`. The independent results do not establish live-provider, hosted purchase/payment, production or release readiness.
+
+## Phase 2 follow-up review (2026-12-14)
+
+Fresh reviewers challenged the follow-up fixes on the branch after the previous Phase 2 acceptance. Findings were repaired before the current candidate was frozen:
+
+| Finding | Disposition |
+| --- | --- |
+| A queued abandon action could leave stale pending UI after another tab cleared its intent. | Reconcile after releasing the lock when the expected intent is absent or changed. |
+| A stale Retry button could replay a different intent that replaced the one shown to the shopper. | Pass the displayed intent ID; compare it under lock before any read or write; refresh after an ID mismatch. |
+| Reload/storage refresh could bypass a persisted Retry-After deadline. | Check and retain the persisted deadline before issuing a cart GET. |
+| A no-op favorite removal in another tab could arm a stale focus handoff. | Arm focus restoration only when membership actually changes. |
+| Focus could be stolen after a favorite/card removal or while a bag deletion was pending. | Preserve focus moved elsewhere; hand off from a removed card; recheck focus inside the bag animation-frame callback. |
+| Cross-tab favorite tests could pass before every queued callback finished and compared slugs in place of stored IDs. | Await each originating tab's completion message and compare exact fixture product IDs independent of lock order. |
+| Multi-digit badge layout and the two delayed focus paths lacked browser evidence. | Add Playwright assertions and 390/1440 screenshots for a 12-unit badge, same-card focus, and delayed bag deletion focus. |
+
+Fresh security review found no remaining security/privacy defect. Fresh UI review found no remaining accessibility or evidence gap. `pnpm verify` passed lint, workspace types, 42 Vitest tests, boundaries, builds, and 40 Chromium tests; two conditional cases were skipped in the normal run. The dedicated cart-locked case passed 1/1. On 2026-12-14 the owner waived the dedicated verifier mechanism for Phase 2. A separate independent evidence assessment returned PASS for the scoped fixture claims on clean commit `369fe80c74c5bc931b8d7fc630b6888c719744df` and found no material functional defect or evidence gap. This closes Phase 2 acceptance for the fixture claim set only; live-provider, hosted purchase/payment, production and release remain unaccepted.

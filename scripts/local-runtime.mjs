@@ -12,6 +12,9 @@ const resolveRoot = createRequire(new URL('../package.json', import.meta.url));
 const resolveApi = createRequire(new URL('../apps/api/package.json', import.meta.url));
 const resolveWeb = createRequire(new URL('../apps/web/package.json', import.meta.url));
 const env = { ...process.env, ALVA_DEPLOYMENT_ENV: 'local', ALVA_COMMERCE_MODE: 'fixture', ALVA_PUBLIC_ORIGIN: 'http://127.0.0.1:3100', ALVA_API_URL: 'http://127.0.0.1:4100', ALVA_SERVICE_READ_TOKEN: randomBytes(32).toString('hex'), ALVA_SERVICE_OPERATIONS_TOKEN: randomBytes(32).toString('hex'), PORT: '4100', NEXT_TELEMETRY_DISABLED: '1' };
+delete env.ALVA_CART_COOKIE_KEY;
+delete env.ALVA_CART_REVIEW_KEY;
+const apiEnv = { ...env, ALVA_CART_COOKIE_KEY: randomBytes(32).toString('hex'), ALVA_CART_REVIEW_KEY: randomBytes(32).toString('hex') };
 // Credentials exist only in child environments and are never written or logged.
 const children = new Set();
 let stopping = false;
@@ -22,10 +25,10 @@ function stop(signal = 'SIGTERM') {
   const drain = setTimeout(() => { for (const child of children) child.kill('SIGKILL'); }, 5000);
   drain.unref();
 }
-function start(args, cwd = root, continuous = true) {
+function start(args, cwd = root, continuous = true, childEnv = env) {
   // Direct Node children stay in the caller's process group so Playwright can
   // terminate the whole preview. Nested package runners can orphan services.
-  const child = spawn(process.execPath, args, { cwd, env, stdio: 'inherit' });
+  const child = spawn(process.execPath, args, { cwd, env: childEnv, stdio: 'inherit' });
   children.add(child);
   child.on('error', () => { console.error('Local runtime could not start.'); process.exitCode = 1; stop(); });
   child.on('exit', code => {
@@ -47,6 +50,6 @@ if (mode === 'dev') {
 if (!stopping) {
   start(mode === 'dev'
     ? [resolveApi.resolve('tsx/cli'), 'watch', '--include', `${contracts}dist/**/*.js`, 'src/main.ts']
-    : ['dist/main.js'], api);
+    : ['dist/main.js'], api, true, apiEnv);
   start([resolveWeb.resolve('next/dist/bin/next'), mode === 'dev' ? 'dev' : 'start', '--hostname', '127.0.0.1', '--port', '3100'], web);
 }

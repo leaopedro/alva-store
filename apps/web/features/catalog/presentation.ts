@@ -21,4 +21,8 @@ export function productPrice(product: Product) {
 }
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-export function formatPrice(minor: number) { return brl.format(minor / 100); }
+export function formatPrice(minor: number) {
+  const cents = BigInt(minor);
+  const fraction = String(cents % 100n).padStart(2, '0');
+  return brl.formatToParts(cents / 100n).map(part => part.type === 'fraction' ? fraction : part.value).join('');
+}

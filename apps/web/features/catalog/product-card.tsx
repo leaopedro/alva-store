@@ -6,14 +6,14 @@ import { ProductMedia } from './product-media';
 import styles from './catalog.module.css';
 import { FavoriteButton } from './favorite-button';
 
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({ product, onFavoriteRemoved }: { product: Product; onFavoriteRemoved?: (trigger: HTMLButtonElement) => void }) {
   const price = productPrice(product);
   const soldOut = product.variants.every(variant => variant.availability === 'unavailable');
-  return <article className={styles.card} aria-label={product.name}>
+  return <article className={styles.card} aria-label={product.name} data-product-id={product.id}>
     <div className={styles.photo}>
       <ProductLink product={product} className={styles.photoLink} label={`Ver ${product.name}`}><ProductMedia product={product}/></ProductLink>
       {product.tags[0] && <span className={styles.tag}>{product.tags[0]}</span>}
-      <FavoriteButton productId={product.id} productName={product.name}/>
+      <FavoriteButton productId={product.id} productName={product.name} onRemove={onFavoriteRemoved ? trigger => onFavoriteRemoved(trigger) : undefined}/>
     </div>
     <div className={styles.productTitle}><h3><ProductLink product={product}>{product.name}</ProductLink></h3><p className={styles.price}>{price.variable && <span>A partir de </span>}{formatPrice(price.minor)}</p></div>
     <p className={styles.category}>{categoryLabels[product.category]}</p>

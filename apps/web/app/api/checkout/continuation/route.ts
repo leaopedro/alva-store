@@ -1,4 +1,4 @@
-import { privateRead } from '../../../../server/facade';
+import { readContinuation } from '../../../../server/facade';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export async function GET() { return privateRead('continuation'); }
+export async function GET() { return readContinuation(); }

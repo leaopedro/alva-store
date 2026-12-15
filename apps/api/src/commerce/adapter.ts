@@ -1,6 +1,7 @@
 import type { CatalogQuery, CatalogResponse, Product } from '@alva/contracts';
 export interface CommerceAdapter {
   readonly mode: 'fixture' | 'live';
+  readonly fixtureCartLocked?: boolean;
   catalog(query: CatalogQuery): Promise<CatalogResponse>;
   product(slug: string): Promise<Product | null>;
 }

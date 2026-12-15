@@ -14,5 +14,11 @@ function LoadedMedia({ image, name }: { image: Product['images'][number]; name: 
 
 export function ProductMedia({ product }: { product: Product }) {
   const image = product.images.find(image => permittedCatalogMedia(image.url));
-  return image ? <LoadedMedia key={image.url} image={image} name={product.name}/> : <span className={styles.imagePlaceholder}>Imagem indisponível.</span>;
+  return <CatalogMedia image={image} name={product.name}/>;
+}
+
+export function CatalogMedia({ image, name }: { image?: Product['images'][number]; name: string }) {
+  return image && permittedCatalogMedia(image.url)
+    ? <LoadedMedia key={image.url} image={image} name={name}/>
+    : <span className={styles.imagePlaceholder}>Imagem indisponível.</span>;
 }

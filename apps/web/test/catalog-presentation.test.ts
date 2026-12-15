@@ -32,6 +32,7 @@ describe('catalog URLs and presentation boundary', () => {
   it('formats integer cents and distinguishes a real range from a fixed price', () => {
     const item = product();
     expect(formatPrice(8990).replace(/\s/g, ' ')).toBe('R$ 89,90');
+    expect(formatPrice(Number.MAX_SAFE_INTEGER).replace(/\s/g, ' ')).toBe('R$ 90.071.992.547.409,91');
     expect(productPrice(item)).toEqual({ minor: 8990, variable: false });
     item.variants.push({ ...item.variants[0]!, id: 'test-v2', price: { currency: 'BRL', minor: 21990 } });
     expect(productPrice(item)).toEqual({ minor: 8990, variable: true });
