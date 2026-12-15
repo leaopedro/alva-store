@@ -1,6 +1,6 @@
 # T30 provider qualification — Shopify selected
 
-Research refreshed 2026-12-15 from official public documentation. Status: **partial; Shopify is selected, but account qualification remains open**. Pedro selected Shopify on 2026-12-15 and is handling cost qualification (D16–D17). No Shopify shop URL, plan, Headless storefront, domain, payment/test setup, API credential, or account evidence has been supplied. The earlier `alva75.lojavirtualnuvem.com.br` admin URL belongs to the superseded Nuvemshop candidate and is not Shopify account evidence. Public research and synthetic contracts do not authorize account access/configuration, subscriptions, provider contact, live API requests, or transactions.
+Research refreshed 2026-12-15 from official public documentation. Status: **partial; Shopify is selected, but account qualification remains open**. Pedro selected Shopify on 2026-12-15 and is handling cost qualification (D16–D17). On 2026-12-15, Pedro reported that the Shopify account is created and ready. The shop URL, plan, Headless storefront, domain, payment/test setup and API credential have not yet been supplied or verified; the account report alone does not qualify those capabilities. The earlier `alva75.lojavirtualnuvem.com.br` admin URL belongs to the superseded Nuvemshop candidate and is not Shopify account evidence. Public research and synthetic contracts do not authorize account access/configuration, subscriptions, provider contact, live API requests, or transactions.
 
 ## Shopify public qualification
 
@@ -16,7 +16,7 @@ Bling publishes a Shopify integration with product linking, SKU use, stock updat
 
 ### Account evidence still needed
 
-1. Shopify shop/admin URL and actual plan, confirmed by Pedro.
+1. Shopify shop/admin URL and actual plan, confirmed by Pedro. The owner reports the account exists; this URL/plan evidence is still outstanding.
 2. Headless channel storefront and server-side private-token availability. Do not paste the token into chat; record only its secret-store location/version.
 3. ALVA's public storefront domain and the exact checkout host returned by Shopify, with HTTPS and redirect behavior confirmed.
 4. Brazil/BRL market and representative published O07 product data for mapping/search/stock/price evidence.
@@ -80,7 +80,7 @@ Railway [Cost Control](https://docs.railway.com/pricing/cost-control) documents 
 
 Pedro owns provider contact. This is a request package, not a message sent on his behalf.
 
-1. **O04 first:** provide the Shopify admin/shop URL and confirm the current plan. Create/configure a Headless storefront and private server token only after separate account-change authorization. Confirm the public frontend domain, actual hosted checkout URL host, guest S09 behavior, Shopify BRL/payments/shipping/pickup setup, and approved isolated test method. Keep the private token out of chat and repository files. Pedro handles cost qualification and any provider communication; no such action has been taken.
+1. **O04 first:** provide the Shopify admin/shop URL and confirm the current plan. Pedro reports that an account is created, but those identifiers and capabilities remain unverified. Create/configure a Headless storefront and private server token only after separate account-change authorization. Confirm the public frontend domain, actual hosted checkout URL host, guest S09 behavior, Shopify BRL/payments/shipping/pickup setup, and approved isolated test method. Keep the private token out of chat and repository files. Pedro handles cost qualification and any provider communication; no such action has been taken.
 2. **O07 representative sample:** synthetic examples are authorized for contract work only. Real sellable units/SKUs for one size-variable product, one single-option product and one ordinary independently stocked fixed set, including prices, stock/options and category/text that exercise accent/description search, remain required for provider parity and mapping.
 3. **O10/O11 operations:** owner-approved qualification-sizing envelope: **50 active products / up to 500 variants, 5,000 storefront sessions per month, 10 concurrent shoppers at peak, and up to 50 orders per month with a 10-order peak day**. This is a deliberately small sizing basis, not a demand forecast, SLA, rate-limit value or launch target. Pedro is the owner; a substitute operator and permissions remain open. Confirm whether the substitute must change Railway/Vercel incident settings. Production browser/availability targets, edge thresholds, alert recipients and incident responses remain separate owner decisions. Pedro handles cost qualification under D17.
 4. **T42 logistics later:** O05 physical-sale recording process and O06 real origin CEP, coverage, pickup address/hours and dispatch/label workflow. Do not hold account/capability investigation for final Pix policy; observed lifecycle informs O09.
