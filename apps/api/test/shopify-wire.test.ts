@@ -1,0 +1,256 @@
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import {
+  parseShopifyGraphql,
+  SHOPIFY_CART_OPERATIONS,
+  SHOPIFY_CATALOG_OPERATIONS,
+  SHOPIFY_STOREFRONT_VERSION,
+  shopifyBrlMinor,
+} from '../src/commerce/shopify-wire.js';
+
+const syntheticMoney = { amount: '19.95', currencyCode: 'BRL' };
+const syntheticPage = { hasNextPage: false, endCursor: null };
+const syntheticImage = {
+  url: 'https://cdn.example.invalid/synthetic-item.png', altText: 'Synthetic item', width: 320, height: 320,
+};
+const syntheticCatalogProduct = {
+  id: 'gid://shopify/Product/synthetic-01',
+  handle: 'synthetic-item',
+  title: 'Synthetic item',
+  availableForSale: true,
+  featuredImage: syntheticImage,
+  priceRange: { minVariantPrice: syntheticMoney, maxVariantPrice: syntheticMoney },
+};
+const syntheticVariant = {
+  id: 'gid://shopify/ProductVariant/synthetic-01',
+  sku: 'SYNTH-01',
+  selectedOptions: [{ name: 'Tamanho', value: 'Único' }],
+  availableForSale: true,
+  currentlyNotInStock: false,
+  requiresComponents: false,
+  price: syntheticMoney,
+  compareAtPrice: null,
+  image: syntheticImage,
+};
+const syntheticMoneyDiscount = {
+  __typename: 'CartAutomaticDiscountApplication',
+  allocationMethod: 'ACROSS',
+  targetSelection: 'ALL',
+  targetType: 'LINE_ITEM',
+  totalAllocatedAmount: { amount: '2.00', currencyCode: 'BRL' },
+  value: { __typename: 'MoneyV2', amount: '2.00', currencyCode: 'BRL' },
+};
+const syntheticPercentageDiscount = {
+  __typename: 'CartCodeDiscount',
+  allocationMethod: 'ACROSS',
+  targetSelection: 'ALL',
+  targetType: 'LINE_ITEM',
+  totalAllocatedAmount: { amount: '1.00', currencyCode: 'BRL' },
+  value: { __typename: 'PricingPercentageValue', percentage: 5 },
+};
+const syntheticDetailProduct = {
+  ...syntheticCatalogProduct,
+  description: 'Synthetic description.',
+  tags: ['synthetic'],
+  requiresSellingPlan: false,
+  images: { nodes: [syntheticImage], pageInfo: syntheticPage },
+  variants: { nodes: [syntheticVariant], pageInfo: syntheticPage },
+};
+const syntheticCartLine = {
+  __typename: 'CartLine',
+  id: 'gid://shopify/CartLine/synthetic-01',
+  viewKey: null,
+  quantity: 1,
+  attributes: [],
+  merchandise: {
+    __typename: 'ProductVariant',
+    id: syntheticVariant.id,
+    availableForSale: true,
+    currentlyNotInStock: false,
+    requiresComponents: false,
+    selectedOptions: syntheticVariant.selectedOptions,
+    image: syntheticImage,
+    product: { id: syntheticCatalogProduct.id, title: syntheticCatalogProduct.title, requiresSellingPlan: false },
+  },
+  cost: {
+    amountPerQuantity: syntheticMoney,
+    compareAtAmountPerQuantity: null,
+    subtotalAmount: syntheticMoney,
+    totalAmount: syntheticMoney,
+  },
+  discountAllocations: [{
+    discountedAmount: { amount: '2.00', currencyCode: 'BRL' },
+    targetType: 'LINE_ITEM',
+    sourceDiscountApplication: syntheticMoneyDiscount,
+  }],
+  instructions: { canRemove: true, canUpdateQuantity: false },
+  parentRelationship: null,
+};
+const syntheticCart = {
+  id: 'gid://shopify/Cart/synthetic-cart',
+  totalQuantity: 1,
+  cost: {
+    checkoutChargeAmount: syntheticMoney,
+    subtotalAmount: syntheticMoney,
+    subtotalAmountEstimated: false,
+    totalAmount: syntheticMoney,
+    totalAmountEstimated: false,
+  },
+  discountApplications: [syntheticMoneyDiscount, syntheticPercentageDiscount],
+  discountCodes: [{ code: 'SYNTHETIC-CODE', applicable: true }],
+  appliedGiftCards: [{ presentmentAmountUsed: { amount: '3.00', currencyCode: 'BRL' } }],
+  lines: { nodes: [syntheticCartLine], pageInfo: syntheticPage },
+};
+
+describe('Shopify Storefront wire contract (synthetic only)', () => {
+  it('pins the selected stable API version', () => {
+    expect(SHOPIFY_STOREFRONT_VERSION).toBe('2026-10');
+  });
+
+  it('keeps catalog operations fixed and bounded to their documented result shapes', () => {
+    expect(SHOPIFY_CATALOG_OPERATIONS.browse.document).toContain('query AlvaShopifyBrowse');
+    expect(SHOPIFY_CATALOG_OPERATIONS.browse.document).toContain('products(first: $first, after: $after');
+    expect(SHOPIFY_CATALOG_OPERATIONS.browse.document).toContain('@inContext(country: $country)');
+    expect(SHOPIFY_CATALOG_OPERATIONS.collection.document).toContain('collection(handle: $handle)');
+    expect(SHOPIFY_CATALOG_OPERATIONS.collection.document).toContain('products(first: $first, after: $after');
+    expect(SHOPIFY_CATALOG_OPERATIONS.search.document).toContain('types: [PRODUCT]');
+    expect(SHOPIFY_CATALOG_OPERATIONS.search.document).toContain('totalCount');
+    expect(SHOPIFY_CATALOG_OPERATIONS.product.document).toContain('product(handle: $handle)');
+    expect(SHOPIFY_CATALOG_OPERATIONS.product.document).toContain('variants(first: $variantsFirst, after: $variantsAfter)');
+    for (const operation of Object.values(SHOPIFY_CATALOG_OPERATIONS)) {
+      expect(operation.document).not.toMatch(/\bmutation\b|\bcheckoutUrl\b/);
+      expect(operation.dataSchema.safeParse({ unexpected: true }).success).toBe(false);
+    }
+  });
+
+  it('keeps cart documents fixed to read, explicit mutations, and checkout handoff', () => {
+    expect(SHOPIFY_CART_OPERATIONS.read.document).toContain('query AlvaShopifyCart(');
+    expect(SHOPIFY_CART_OPERATIONS.create.document).toContain('mutation AlvaShopifyCartCreate');
+    expect(SHOPIFY_CART_OPERATIONS.add.document).toContain('cartLinesAdd(cartId: $cartId, lines: $lines)');
+    expect(SHOPIFY_CART_OPERATIONS.update.document).toContain('cartLinesUpdate(cartId: $cartId, lines: $lines)');
+    expect(SHOPIFY_CART_OPERATIONS.remove.document).toContain('lineIds: $lineIds, viewKeys: $viewKeys');
+    expect(SHOPIFY_CART_OPERATIONS.checkout.document).toContain('query AlvaShopifyCartCheckout');
+    expect(SHOPIFY_CART_OPERATIONS.checkout.document).toContain('cart(id: $cartId) { checkoutUrl }');
+    expect(SHOPIFY_CART_OPERATIONS.checkout.dataSchema.safeParse({ cart: { checkoutUrl: 'http://shop.example.invalid/checkout' } }).success).toBe(false);
+    expect(SHOPIFY_CART_OPERATIONS.checkout.dataSchema.safeParse({ cart: { checkoutUrl: 'https://shop.example.invalid/checkout' } }).success).toBe(true);
+    expect(SHOPIFY_CART_OPERATIONS.remove.document).toContain('$lineIds: [ID!]');
+    expect(SHOPIFY_CART_OPERATIONS.remove.document).toContain('$viewKeys: [String!]');
+  });
+
+  it('parses representative synthetic catalog responses with the exported operation schemas', () => {
+    const cases = [
+      [SHOPIFY_CATALOG_OPERATIONS.browse.dataSchema, { products: { nodes: [syntheticCatalogProduct], pageInfo: syntheticPage } }],
+      [SHOPIFY_CATALOG_OPERATIONS.collection.dataSchema, { collection: {
+        id: 'gid://shopify/Collection/synthetic-01', handle: 'synthetic-collection',
+        products: { nodes: [syntheticCatalogProduct], pageInfo: syntheticPage },
+      } }],
+      [SHOPIFY_CATALOG_OPERATIONS.search.dataSchema, { search: {
+        nodes: [{ ...syntheticCatalogProduct, __typename: 'Product' }], totalCount: 1, pageInfo: syntheticPage,
+      } }],
+      [SHOPIFY_CATALOG_OPERATIONS.product.dataSchema, { product: syntheticDetailProduct }],
+    ] as const;
+    for (const [schema, data] of cases) {
+      expect(parseShopifyGraphql(schema, { data }).kind).toBe('ready');
+    }
+
+    const invalidProduct = { ...syntheticDetailProduct,
+      priceRange: { minVariantPrice: { ...syntheticMoney, currencyCode: 'US' }, maxVariantPrice: syntheticMoney },
+    };
+    expect(parseShopifyGraphql(SHOPIFY_CATALOG_OPERATIONS.product.dataSchema, { data: { product: invalidProduct } }))
+      .toEqual({ kind: 'invalid_response' });
+    const invalidPage = { products: { nodes: [syntheticCatalogProduct], pageInfo: { hasNextPage: true, endCursor: null } } };
+    expect(parseShopifyGraphql(SHOPIFY_CATALOG_OPERATIONS.browse.dataSchema, { data: invalidPage }))
+      .toEqual({ kind: 'invalid_response' });
+    const invalidVariant = { ...syntheticDetailProduct, variants: { nodes: [{ ...syntheticVariant, price: { amount: 'not-money', currencyCode: 'BRL' } }], pageInfo: syntheticPage } };
+    expect(parseShopifyGraphql(SHOPIFY_CATALOG_OPERATIONS.product.dataSchema, { data: { product: invalidVariant } }))
+      .toEqual({ kind: 'invalid_response' });
+  });
+
+  it('parses synthetic cart read and mutation payloads including permissions, costs, warnings, and user errors', () => {
+    expect(parseShopifyGraphql(SHOPIFY_CART_OPERATIONS.read.dataSchema, { data: { cart: syntheticCart } }).kind)
+      .toBe('ready');
+    const mutationData = {
+      cartCreate: {
+        cart: syntheticCart,
+        userErrors: [{ code: null, field: ['input'], message: 'Synthetic validation message.' }],
+        warnings: [{ code: 'SYNTHETIC_WARNING', message: 'Synthetic warning.', target: syntheticCartLine.id }],
+      },
+    };
+    for (const operation of [SHOPIFY_CART_OPERATIONS.create, SHOPIFY_CART_OPERATIONS.add,
+      SHOPIFY_CART_OPERATIONS.update, SHOPIFY_CART_OPERATIONS.remove]) {
+      const key = Object.keys(operation.dataSchema.shape)[0]!;
+      expect(parseShopifyGraphql(operation.dataSchema, { data: { [key]: mutationData.cartCreate } }).kind)
+        .toBe('ready');
+    }
+    expect(parseShopifyGraphql(SHOPIFY_CART_OPERATIONS.create.dataSchema, { data: {
+      cartCreate: { ...mutationData.cartCreate, cart: { ...syntheticCart, lines: {
+        nodes: [{ ...syntheticCartLine, instructions: { canRemove: true, canUpdateQuantity: 'yes' } }], pageInfo: syntheticPage,
+      } } },
+    } })).toEqual({ kind: 'invalid_response' });
+    expect(parseShopifyGraphql(SHOPIFY_CART_OPERATIONS.read.dataSchema, { data: {
+      cart: { ...syntheticCart, cost: { ...syntheticCart.cost, totalAmount: { amount: 'not-money', currencyCode: 'BRL' } } },
+    } })).toEqual({ kind: 'invalid_response' });
+    expect(parseShopifyGraphql(SHOPIFY_CART_OPERATIONS.read.dataSchema, { data: {
+      cart: { ...syntheticCart, lines: { nodes: [syntheticCartLine], pageInfo: { hasNextPage: true, endCursor: null } } },
+    } })).toEqual({ kind: 'invalid_response' });
+    expect(parseShopifyGraphql(SHOPIFY_CART_OPERATIONS.read.dataSchema, { data: {
+      cart: { ...syntheticCart, appliedGiftCards: [{ presentmentAmountUsed: { amount: '3.00', currencyCode: 'US' } }] },
+    } })).toEqual({ kind: 'invalid_response' });
+    expect(parseShopifyGraphql(SHOPIFY_CART_OPERATIONS.read.dataSchema, { data: {
+      cart: { ...syntheticCart, discountApplications: [{ ...syntheticPercentageDiscount,
+        value: { __typename: 'PricingPercentageValue', percentage: 'five' },
+      }] },
+    } })).toEqual({ kind: 'invalid_response' });
+  });
+
+  it('converts exact BRL decimal strings to minor units without floating point rounding', () => {
+    expect(shopifyBrlMinor({ amount: '0', currencyCode: 'BRL' })).toBe(0);
+    expect(shopifyBrlMinor({ amount: '12', currencyCode: 'BRL' })).toBe(1200);
+    expect(shopifyBrlMinor({ amount: '12.3', currencyCode: 'BRL' })).toBe(1230);
+    expect(shopifyBrlMinor({ amount: '12.34', currencyCode: 'BRL' })).toBe(1234);
+    expect(shopifyBrlMinor({ amount: '90071992547409.91', currencyCode: 'BRL' })).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
+  it('rejects invalid, negative, non-BRL, sub-cent, and unsafe-range money values', () => {
+    for (const input of [
+      null,
+      { amount: 'NaN', currencyCode: 'BRL' },
+      { amount: '-0.01', currencyCode: 'BRL' },
+      { amount: '1.001', currencyCode: 'BRL' },
+      { amount: '1.0001', currencyCode: 'BRL' },
+      { amount: '1.00', currencyCode: 'USD' },
+      { amount: '90071992547409.92', currencyCode: 'BRL' },
+    ]) expect(() => shopifyBrlMinor(input)).toThrow();
+  });
+
+  it('parses a valid GraphQL envelope against the selected data schema', () => {
+    const schema = z.object({ count: z.number().int() });
+    expect(parseShopifyGraphql(schema, { data: { count: 3 } })).toEqual({ kind: 'ready', data: { count: 3 } });
+    expect(parseShopifyGraphql(schema, { data: { count: 3, ignored: true } })).toEqual({ kind: 'ready', data: { count: 3 } });
+  });
+
+  it('reports top-level and partial GraphQL errors without accepting partial data', () => {
+    const schema = z.object({ count: z.number().int() });
+    expect(parseShopifyGraphql(schema, {
+      data: { count: 3 }, errors: [{ message: 'Synthetic throttling', extensions: { code: 'THROTTLED' } }],
+    })).toEqual({ kind: 'graphql_error', codes: ['THROTTLED'], hasPartialData: true });
+    expect(parseShopifyGraphql(schema, {
+      data: null, errors: [{ message: 'Synthetic unknown', extensions: { code: 'FUTURE_CODE' } }],
+    })).toEqual({ kind: 'graphql_error', codes: ['unknown'], hasPartialData: false });
+    expect(parseShopifyGraphql(schema, {
+      errors: [{ message: 'Synthetic access error', extensions: { code: 'ACCESS_DENIED' } }],
+    })).toEqual({ kind: 'graphql_error', codes: ['ACCESS_DENIED'], hasPartialData: false });
+  });
+
+  it('rejects malformed envelopes and missing or schema-invalid data', () => {
+    const schema = z.object({ count: z.number().int() });
+    for (const input of [
+      null,
+      {},
+      { data: null },
+      { data: { count: '3' } },
+      { errors: [] },
+      { data: { count: 3 }, errors: [] },
+    ]) expect(parseShopifyGraphql(schema, input)).toEqual({ kind: 'invalid_response' });
+  });
+});
