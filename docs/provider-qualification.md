@@ -1,10 +1,37 @@
-# T30 provider qualification — documentation refresh
+# T30 provider qualification — Shopify selected
 
-Research date: 2026-12-14 (official public-source refresh; owner inputs updated 2026-12-14). Status: **partial; public contract work may proceed, account qualification and complete cost remain blocked**. Owner supplied admin reference `https://alva75.lojavirtualnuvem.com.br/admin/dashboard`; this was not account-verified and does not identify the plan, custom checkout domain or Storefront access. Owner selected commercial-ready Vercel Pro + Railway Pro qualification candidates, set D15's R$450/month qualification planning target only, preserved D07's R$350/month production target, directed synthetic contract work only, approved the qualification sizing envelope below, and named Pedro as owner. Planning decisions do not authorize account mutation, subscriptions, spending, provider contact or live transactions. A read-only dashboard open attempt failed because the browser access host was unavailable; no account settings were inspected or changed.
+Research refreshed 2026-12-15 from official public documentation. Status: **partial; Shopify is selected, but account qualification remains open**. Pedro selected Shopify on 2026-12-15 and is handling cost qualification (D16–D17). No Shopify shop URL, plan, Headless storefront, domain, payment/test setup, API credential, or account evidence has been supplied. The earlier `alva75.lojavirtualnuvem.com.br` admin URL belongs to the superseded Nuvemshop candidate and is not Shopify account evidence. Public research and synthetic contracts do not authorize account access/configuration, subscriptions, provider contact, live API requests, or transactions.
 
-## Candidate fit and remaining proof
+## Shopify public qualification
 
-The public contract baseline for synthetic T31 work is recorded in [Nuvemshop Storefront contract](nuvemshop-storefront-contract.md). Its search, domain, category and account gaps remain open; it is not account or parity evidence.
+Shopify's official API documentation describes tokenless Storefront API access to core products, collections, search, and cart operations. The Headless sales channel can create a storefront and provide public and private Storefront API tokens. ALVA's server adapter should use a private token only on Railway; the browser must never receive it. The current stable version identified in the official version guide is `2026-10`; pin the version and inspect `X-Shopify-API-Version` for any version fallback. [Authentication and tokenless access](https://shopify.dev/docs/api/storefront/latest#authentication), [Headless overview](https://shopify.dev/docs/storefronts/headless/overview), [versioning](https://shopify.dev/docs/api/usage/versioning), [manage Headless channel](https://shopify.dev/docs/storefronts/headless/building-with-the-storefront-api/manage-headless-channels).
+
+The Storefront API is GraphQL. Product/collection connections use cursors; product-only search exposes `totalCount` capped at 1,000, while ordinary product/collection browse does not provide a total count. Search, category composition, accent/description matching, editorial sort, and a truthful catalog-wide count must be qualified against ALVA's acceptance criteria before choosing an adapter strategy. Shopify documents `PRICE`/`RELEVANCE` search sorting, with collection ordering available separately. Preserve opaque cursors and provider IDs. [Search](https://shopify.dev/docs/api/storefront/2026-10/queries/search), [products](https://shopify.dev/docs/api/storefront/2026-10/queries/products), [collections](https://shopify.dev/docs/api/storefront/latest/queries/collection).
+
+Shopify `MoneyV2` uses a decimal amount and currency code; convert exact BRL values to ALVA minor units without floating-point arithmetic. The cart is a GraphQL resource. Its complete ID includes a secret key, line updates/removal have separate permissions, discount adjustments can change canonical amounts, and checkout returns a hosted `checkoutUrl`. Keep the full cart capability server-side, preserve provider warnings/errors and canonical values, and qualify the exact HTTPS checkout host from the actual account. The existing ALVA cart view cannot faithfully represent every Shopify discounted or asymmetric-permission cart; resolve that contract before wiring a live adapter. [Money](https://shopify.dev/docs/api/storefront/latest/objects/MoneyV2), [cart management](https://shopify.dev/docs/storefronts/headless/building-with-the-storefront-api/cart/manage), [cart line instructions](https://shopify.dev/docs/api/storefront/latest/objects/CartLineInstructions), [cart errors](https://shopify.dev/docs/api/storefront/latest#status-and-error-codes).
+
+Shopify's Headless channel supports custom stacks such as Next.js/Vercel. Its domain controls are account-dependent; Shopify does not provision SSL or route a separately hosted custom storefront. Do not carry over Nuvemshop's “make checkout subdomain the store's main domain” instruction. Establish the ALVA storefront domain in its host and inspect Shopify's actual returned checkout URL/domain before setting an allowlist. Shopify's docs also warn wallet-domain features may require separately verifying the storefront domain. [Bring your own stack](https://shopify.dev/docs/storefronts/headless/bring-your-own-stack), [Headless channel domains](https://shopify.dev/docs/storefronts/headless/building-with-the-storefront-api/manage-headless-channels).
+
+Bling publishes a Shopify integration with product linking, SKU use, stock updates, order imports and status mapping. Public documentation establishes that a supported connector exists, not its setup or behavior on ALVA's accounts. Real product identity, one-writer field ownership, sold-price preservation, payment/stock lifecycle and sync delay remain T40–T41 qualification work. [Bling Shopify setup](https://ajuda.bling.com.br/hc/pt-br/articles/4418750396311-Configura%C3%A7%C3%A3o-da-Shopify), [product linking](https://ajuda.bling.com.br/hc/pt-br/articles/360046278034-Produtos-da-Shopify-Informa%C3%A7%C3%B5es-Gerais), [order import and status mapping](https://ajuda.bling.com.br/hc/pt-br/articles/360046279114-Pedidos-de-venda-da-Shopify).
+
+### Account evidence still needed
+
+1. Shopify shop/admin URL and actual plan, confirmed by Pedro.
+2. Headless channel storefront and server-side private-token availability. Do not paste the token into chat; record only its secret-store location/version.
+3. ALVA's public storefront domain and the exact checkout host returned by Shopify, with HTTPS and redirect behavior confirmed.
+4. Brazil/BRL market and representative published O07 product data for mapping/search/stock/price evidence.
+5. Shopify payment/shipping/pickup configuration, guest confirmation/order-status behavior, and an approved isolated no-charge test method with cleanup procedure.
+6. Bling's actual Shopify connection and lifecycle settings. Pedro owns cost qualification; cost evidence remains an owner input for release readiness.
+
+T31's first pure GraphQL increment is [`shopify-wire.ts`](../apps/api/src/commerce/shopify-wire.ts): it pins the version, defines fixed catalog/search operations and parses selected synthetic response shapes and exact BRL amounts. It is not wired to transport/runtime and does not map into ALVA product/cart views. API typecheck and focused ESLint passed under Node 24.23.0; no tests or provider requests ran. Fresh independent code review returned no findings for this limited module. Do not make provider requests or claim parity until the store, approved verification method and owner-provided real samples are available.
+
+## Superseded Nuvemshop candidate research (historical; not selected)
+
+The prior admin reference, Storefront API notes, candidate plan/cost comparisons and checkout-domain work below document research performed before D16. They do not qualify Shopify or ALVA's current provider. The pure Nuvemshop contract note is retained for history only and is not the active T31 baseline.
+
+## Historical Nuvemshop candidate fit and remaining proof
+
+The historical public contract baseline is recorded in [Nuvemshop Storefront contract](nuvemshop-storefront-contract.md); its search, domain, category and account gaps were never cleared.
 
 | Area | Current official documentation | Actual acceptance still missing |
 | --- | --- | --- |
@@ -19,7 +46,9 @@ The public contract baseline for synthetic T31 work is recorded in [Nuvemshop St
 
 Portuguese stable resource URLs could not be retrieved by the web tool during this refresh; the official English `2026-11` resources above were readable. No API endpoint was called.
 
-## Recurring cost and operating limits
+## Historical Nuvemshop cost comparison and operating limits (superseded)
+
+Pedro now owns cost qualification under D17. The following Nuvemshop calculations are historical, are not a Shopify estimate, and must not be used to claim the selected provider package fits either target.
 
 | Item | Refreshed published baseline | Qualification consequence |
 | --- | --- | --- |
@@ -51,13 +80,13 @@ Railway [Cost Control](https://docs.railway.com/pricing/cost-control) documents 
 
 Pedro owns provider contact. This is a request package, not a message sent on his behalf.
 
-1. **O04 first:** the owner supplied `https://alva75.lojavirtualnuvem.com.br/admin/dashboard` as the store admin reference. Account-specific qualification still needs read-only verification of the store and plan plus a selected branded checkout domain; the platform subdomain is not evidence of that domain. Confirm Storefront `2026-11` eligibility/server token on the exact plan, total headless/checkout/domain/connector fees, guest S09 recovery and supported isolated payment test method. Use monthly Essencial as a candidate only; if a higher plan is required, compare complete costs before selection. Account changes, purchases and provider contact require separate authorization.
+1. **O04 first:** provide the Shopify admin/shop URL and confirm the current plan. Create/configure a Headless storefront and private server token only after separate account-change authorization. Confirm the public frontend domain, actual hosted checkout URL host, guest S09 behavior, Shopify BRL/payments/shipping/pickup setup, and approved isolated test method. Keep the private token out of chat and repository files. Pedro handles cost qualification and any provider communication; no such action has been taken.
 2. **O07 representative sample:** synthetic examples are authorized for contract work only. Real sellable units/SKUs for one size-variable product, one single-option product and one ordinary independently stocked fixed set, including prices, stock/options and category/text that exercise accent/description search, remain required for provider parity and mapping.
-3. **O10/O11 cost and responsibility:** owner-approved qualification-sizing envelope: **50 active products / up to 500 variants, 5,000 storefront sessions per month, 10 concurrent shoppers at peak, and up to 50 orders per month with a 10-order peak day**. This is a deliberately small sizing basis for estimating catalog/API/hosting capacity, not a demand forecast, SLA, rate-limit value or launch target. Pedro is the owner; a substitute operator and permissions remain open. Confirm whether the substitute must change Railway/Vercel incident settings. Production browser/availability targets, edge thresholds, alert recipients and incident responses remain separate owner decisions.
+3. **O10/O11 operations:** owner-approved qualification-sizing envelope: **50 active products / up to 500 variants, 5,000 storefront sessions per month, 10 concurrent shoppers at peak, and up to 50 orders per month with a 10-order peak day**. This is a deliberately small sizing basis, not a demand forecast, SLA, rate-limit value or launch target. Pedro is the owner; a substitute operator and permissions remain open. Confirm whether the substitute must change Railway/Vercel incident settings. Production browser/availability targets, edge thresholds, alert recipients and incident responses remain separate owner decisions. Pedro handles cost qualification under D17.
 4. **T42 logistics later:** O05 physical-sale recording process and O06 real origin CEP, coverage, pickup address/hours and dispatch/label workflow. Do not hold account/capability investigation for final Pix policy; observed lifecycle informs O09.
 5. **S13 retained:** select/qualify the managed newsletter destination, policy reference, duplicate/error behavior and full cost before real submissions. No owner deferral has been received.
 
-Shipping-label contradiction to resolve with providers: [Bling's March 2026 guide](https://ajuda.bling.com.br/hc/pt-br/articles/36498733020055-Integra%C3%A7%C3%A3o-com-o-Log%C3%ADstica-Nuvemshop) restricts API logistics to Escala/Next, while [Nuvemshop's November 2026 guide](https://atendimento.nuvemshop.com.br/pt_BR/explore-o-nuvem-envio/como-imprimir-etiquetas-nuvem-envio-no-bling) excludes only Começo. Do not budget ERP label access as confirmed. If unavailable, assess the supported [commerce-admin label process](https://atendimento.nuvemshop.com.br/pt_BR/gerencie-seus-envios/como-emitir-as-etiquetas-no-nuvem-envio) and operator burden before approval.
+The shipping-label plan-tier contradiction below was specific to the superseded Nuvemshop candidate and is not an active Shopify blocker. Shopify/Bling label and fulfillment behavior still needs account-specific T42 qualification.
 
 ## Proposed bounded procedure for later approval
 
@@ -69,4 +98,4 @@ No steps below have been performed. Before execution, bind the exact isolated st
 - Approve connector mapping/status/stock and physical-sale trials independently, record before/after quantities/timing and one-writer settings. Final O09 policy follows capability evidence. No historical business balance restoration.
 - Approve nonproduction WAF rules/traffic and rollback rehearsal with explicit test limits, request budget and affected hostnames. Confirm blocked calls create no avoidable API/provider work, reads/existing hosted payments survive the incident deny, and rollback does not reopen handoff. Restore test rules/configuration only to the approved recorded baseline; reconcile current test orders/stock, disable test ingress, revoke test credentials where approved and report cleanup gaps.
 
-T30 acceptance is not complete. Fixtures may proceed independently; live T31/T32, T40–T43 and release acceptance cannot consume this document as account or commercial proof.
+T30 acceptance is not complete. Fixtures may proceed independently; live T31/T32, T40–T43 and release acceptance cannot consume this public research as account proof. Cost qualification is owner-managed and remains a release evidence input.

@@ -26,7 +26,7 @@ The `(1)` specification is a duplicate. Use the files in this project; an unrela
 
 - Next.js App Router, React, TypeScript and CSS Modules on Vercel; one Fastify/Node.js TypeScript API on Railway. Use a pnpm workspace with `apps/web`, `apps/api` and `packages/contracts`, shared Zod wire schemas, Vitest and Playwright. Qualify compatible stable versions in T00.
 - Browser calls use a thin same-origin Vercel facade. Railway owns commerce rules, provider credentials and cart cryptography. Follow architecture §§5–10 rather than copying or inventing provider contracts.
-- Nuvemshop remains a candidate pending O04. Bling is the ERP baseline; commerce and ERP retain business records. The current design requires no custom database, Redis, queue, payment processor, admin system or ERP connector.
+- Shopify is the selected commerce provider under D16; actual account/API/domain/test eligibility remains open under O04. Pedro owns cost qualification under D17. Bling remains the ERP baseline; commerce and ERP retain business records. The current design requires no custom database, Redis, queue, payment processor, admin system or custom ERP connector.
 - Preserve hosted checkout and S09, ordinary variants/fixed sets, guest shopping, shipping/pickup, Pix/card, shared inventory, pt-BR/BRL and ALVA's approved identity. S13 newsletter remains included until the owner explicitly changes scope.
 
 Reopen an accepted choice only when new evidence invalidates it or the user changes it. Present the evidence, affected tasks and options with a recommendation before changing the design.
@@ -58,7 +58,7 @@ Apply these scheduling rules:
 
 - Coordinate T00 compatibility findings with T01 setup. Publish the shared tooling/contracts needed by a consumer before assigning that consumer; T02 establishes explicit fixture/live isolation before fixture behavior is accepted. Keep account-dependent proof tied to its actual consuming gate.
 - Within a phase, parallelize only after shared interfaces are established and file ownership is disjoint. Shared contracts, dependency manifests, lockfiles and common configuration have one writer at a time.
-- T30 may investigate eligibility and costs before the storefront is complete. Documentation is not account qualification. Keep partial results distinct from completed T30 acceptance.
+- T30 may investigate Shopify eligibility before the storefront is complete. Pedro handles cost qualification and supplies its evidence. Documentation is not account qualification. Keep partial results distinct from completed T30 acceptance.
 - Bounded T31 provider-contract experiments can inform integration before the complete storefront exists, as the plan permits. Full integrated T31 still requires its named prerequisites.
 - T40 mapping precedes T41 lifecycle proof. Authorized isolated observations can inform O09; final commercial policy approval is not a prerequisite to investigating capabilities. T42 consumes its own logistics/operator inputs. Preserve these distinctions instead of creating a qualification/approval cycle.
 - Approved T50 content preparation can start early. Real newsletter and final acceptance still require their own provider, native-control and scope evidence.
@@ -107,7 +107,7 @@ Use local-only verification without PR claims while delivery remains local; reco
 
 Read O04–O11 before consuming their inputs. Prioritize questions by the next blocked task rather than asking for the whole business setup at once. Particularly:
 
-- O04 requires actual commerce-plan/API eligibility, domain, access and complete cost. Refresh time-sensitive official documentation before qualification. If the candidate fails, return to vendor/design choice before implementing incompatible assumptions.
+- O04 requires actual Shopify plan/Headless API eligibility, domains, access, hosted checkout/recovery and account test capability. Pedro owns cost qualification. Refresh time-sensitive official documentation before qualification. If Shopify's actual account capabilities fail, return to vendor/design choice before implementing incompatible assumptions.
 - O05–O07/O09 require the physical-sale workflow, real logistics/products and observed stock/payment lifecycle followed by commercial policy approval. Synchronization alone does not prove atomic reservation or zero overselling.
 - O08 retains newsletter scope until an explicit change. O10 covers real content, responsible operators and licensed assets; `serif.otf` was absent. Source CA-INFO-01's visibility wording must be resolved before accepting a conflicting overlay design.
 - O11 owns supported browsers, measurable targets, usage assumptions, production thresholds and interruption trade-offs. The broad emergency pause is still proposed: it also pauses bag edits/newsletter while preserving reads and existing hosted payments/status. Check for a later answer; otherwise ask with broad pause recommended versus a narrower checkout-only design needing qualification. Keep independent work moving.

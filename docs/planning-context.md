@@ -2,7 +2,7 @@
 
 Status: implementation activated on 2026-12-10. The user explicitly instructed: “Read /Users/pedro/Projects/alva/HANDOFF-orchestrator-prompt.md and execute it as ALVA’s implementation orchestrator. Follow its authority, sequencing, delegation and verification rules.” This transitions D09's historical planning-only scope to authorized local, reversible implementation, dependency installation, repository setup and verification. Account creation, subscriptions, provider-side changes, charges/refunds, external messages and public deployment retain separate authorization boundaries. See [execution state](execution-state.md).
 
-The same explicit instruction was renewed on 2026-12-11. Existing D13 authorization persists; no later provider, spending, transaction, external-message or publication authorization was supplied. Phase 0's local preparation acceptance and continuing fixture implementation are recorded in execution state. O04–O11 remain unanswered except for the earlier resolved choices already indexed here. On 2026-12-13 the owner renewed D13 for T20–T23 from the merged Phase 1 baseline, with fixture verification and separate Phase 2 review gates. T31 remains gated on Phase 2 PASS and the actual T30/O04 prerequisites.
+The same explicit instruction was renewed on 2026-12-11. Existing D13 authorization persists; provider-side changes, spending, transactions, external messages and publication still need their separate authorization. Phase 0/1/2 fixture acceptance is recorded in execution state. On 2026-12-13 the owner renewed D13 for T20–T23 from the merged Phase 1 baseline, with fixture verification and separate Phase 2 review gates. On 2026-12-15 Pedro selected Shopify as the commerce provider and said he is handling cost qualification; see D16–D17. Shopify account setup, domain, credentials and isolated test conditions remain unverified.
 
 ## 1. Authority and scope
 
@@ -29,8 +29,10 @@ The original requested deliverables were a lower-level technical design and an i
 | D13 | Execute the project handoff as ALVA's implementation orchestrator (2026-12-10). | Local reversible implementation and verification are authorized under the handoff's sequencing, delegation and independent gates; D09 remains historical. No spending, provider mutation, real transaction, external message or public release authorization is implied. |
 | D14 | Fix the disabled local storefront controls after the T13 verification findings (2026-12-12). | Authorizes browser-local fixture favorites and a demo bag sufficient to exercise navigation, selection, and state preservation as a bounded T13 repair. This does not authorize provider-backed cart work, checkout, payment, or any real transaction, and it does not claim T20–T23 complete. |
 | D15 | Qualification planning target R$450/month for commercial-ready tier comparison, recorded 2026-12-14. | Qualification only; does not change D07's R$350/month production target, authorize subscriptions, spending, overage or account changes. Use monthly candidates and recheck complete costs before any purchase. |
+| D16 | Select Shopify as ALVA's managed commerce provider for the headless storefront (2026-12-15). | Replaces Nuvemshop as the active candidate. Use Shopify Storefront API and Shopify-hosted checkout contracts. Public API availability does not establish ALVA account setup, plan features, token configuration, domain, payment methods, or test eligibility. This decision does not authorize account creation/configuration, subscriptions, live requests, transactions, or publication. |
+| D17 | Pedro owns and is handling provider and hosting cost qualification (2026-12-15). | The orchestrator should not spend time estimating or selecting costs. Preserve the R$450 qualification target and R$350 production target as recorded constraints; no subscription, spend, overage or provider-side change is authorized. Owner cost evidence remains needed for release readiness. |
 
-Nuvemshop is the leading commerce candidate, not a confirmed eligible subscription. Vercel + Railway are selected hosts. The user accepted hosted S09 and ordinary product modeling, then superseded the earlier framework/hosting recommendation with D10. No infrastructure has been provisioned.
+Shopify is the selected commerce provider; actual Shopify store/API/domain qualification is not complete. Vercel + Railway are selected hosts. The user accepted hosted S09 and ordinary product modeling, then superseded the earlier framework/hosting recommendation with D10. No infrastructure has been provisioned.
 
 ## 3. Planning baseline (historical; current execution is in execution-state.md)
 
@@ -45,6 +47,10 @@ Node v22.14.0 and Git 2.41.0 were observed locally. Neither is a selected produc
 ## 4. Provider evidence inspected during planning
 
 These are documentation findings, not ALVA account tests. Commerce research was inspected in the session dated 2026-12-09; hosting evidence was refreshed on 2026-12-10. Native integrations still require configuration and account-specific validation.
+
+### 4.0 Current Shopify selection and public contract
+
+D16 selected Shopify on 2026-12-15; see the current public-source summary and account gaps in [provider qualification](provider-qualification.md). Shopify documents tokenless core Storefront API access, Headless-channel tokens for private server access, GraphQL carts and hosted checkout. This does not prove the ALVA store, plan, domains, payments, recovery or test setup. Sections 4.1–4.4 below are historical Nuvemshop candidate research and are not active provider requirements.
 
 ### 4.1 Nuvemshop access and public catalog
 
@@ -78,7 +84,9 @@ Nuvemshop's [customer status guide](https://atendimento.nuvemshop.com.br/pt_BR/s
 
 Shipping-label access has conflicting published descriptions: the [Bling logistics guide](https://ajuda.bling.com.br/hc/pt-br/articles/36498733020055-Integra%C3%A7%C3%A3o-com-o-Log%C3%ADstica-Nuvemshop) names Escala/Next, while a [newer Nuvemshop article](https://atendimento.nuvemshop.com.br/pt_BR/explore-o-nuvem-envio/como-imprimir-etiquetas-nuvem-envio-no-bling) excludes only Começo. Confirm the actual plan/workflow rather than budgeting automatic label printing in the ERP as available.
 
-### 4.5 Cost baseline
+### 4.5 Historical Nuvemshop cost baseline (superseded)
+
+The values below predate D16 and are not a Shopify estimate. Pedro owns cost qualification under D17; this historical comparison must not be used to accept current provider costs.
 
 | Item | Published cost or constraint | Evidence |
 | --- | --- | --- |
@@ -89,7 +97,7 @@ Shipping-label access has conflicting published descriptions: the [Bling logisti
 | Railway Pro planning candidate | US$20/month minimum; selected as the commercial-ready qualification candidate by owner direction. Actual usage, seats and terms require account proof. | [Railway pricing](https://railway.com/pricing), [plans](https://docs.railway.com/pricing/plans) |
 | Commercial-ready planning baseline | US$40/month for one Vercel Pro developer and Railway Pro, plus the conditional R$139 commerce/ERP subtotal. At the planning sensitivity of R$6/US$, this is R$379 before taxes, overage and other fixed needs: within D15's R$450 qualification planning target, but above D07's R$350 production target. | Arithmetic from the published candidates above; actual invoice conversion must be checked. |
 
-Include currency conversion, billing taxes, domain allocation, email, required apps, image delivery, monitoring, and any necessary plan upgrades in the total-cost decision. Payment fees and shipment purchases are outside D07 but must still be disclosed to the owner. An admin URL has been supplied, but no branded checkout domain has been confirmed. The owner-approved qualification traffic/order envelope is recorded in O11 and does not set production targets.
+For the current Shopify package, Pedro handles provider/hosting costs. The earlier Nuvemshop admin URL is not a Shopify account reference. The owner-approved qualification traffic/order envelope is recorded in O11 and does not set production targets.
 
 OPS2-01 adds a required operating envelope: the owner supplies or accepts order/traffic assumptions, quota reset/excess behavior, native caps/alerts, accountable recipients and threshold/exceed responses. O07/O10/O11 and T30/T51 bind these inputs. D15 is the R$450/month qualification planning target only; D07's R$350/month production target remains. Neither target approves spending; an unavailable hard cap and any interruption policy must be disclosed before subscription/release acceptance.
 
@@ -119,7 +127,7 @@ The approved R$350 target does not select a production subscription or approve s
 
 ### 4.10 Execution refresh (D13)
 
-Read-only T30 public-source research was refreshed on 2026-12-14 in [provider qualification](provider-qualification.md). Nuvemshop's stable `2026-11` docs expose carts, line items and hosted checkout; the Storefront API must be manually enabled and public sources do not establish eligibility on ALVA's actual plan. Search supports query/category/page/facets but does not establish description matching or accent-folding parity; shipping remains a per-variant quote. Bling's import classification, rolling average and upgrade effects need account qualification. The owner selected Vercel Pro + Railway Pro as commercial-ready qualification candidates and set D15's R$450/month qualification planning target only; the R$350/month D07 production target remains. A conditional monthly Nuvemshop Essencial + Bling Cobalto + those hosting tiers is R$379 at the R$6/US$ planning sensitivity before extras, not a quote or approved complete package. An admin URL has been supplied but not account-verified; branded checkout domain, plan eligibility, test setup and complete cost remain blocked. The approved small qualification envelope and synthetic contract-only scope are recorded in the decision index.
+T30's Nuvemshop public research dated 2026-12-14 is retained as historical candidate work in [provider qualification](provider-qualification.md), but D16 (2026-12-15) supersedes it. Shopify's official docs support tokenless access to core Storefront API features and describe Headless-channel tokens, GraphQL carts, and hosted checkout; these public facts do not prove ALVA's store or plan is ready. Shopify account/domain, payment and test conditions remain to be qualified. Pedro handles cost qualification under D17. The approved small qualification envelope and synthetic contract-only scope remain in force; no live provider behavior is claimed.
 
 T00 local version evidence and sandbox runtime limitations are in [toolchain qualification](toolchain-qualification.md). These are partial execution evidence, not phase acceptance.
 
@@ -132,7 +140,7 @@ Choices O01-O03 are now resolved as recorded below; capability evidence remains 
 | O01 — resolved choice | Vercel + Railway selected; Next.js + React + TypeScript / Fastify Node.js target under D10. | User delegated stack selection for these hosts; technical recommendation documented in architecture. | Version/runtime compatibility still needs T00/T01 evidence. |
 | O02 — resolved choice | Provider-hosted confirmation/status for v1, D11. | User accepted recommendation. | Native guest reference/status, email and payment recovery still need T30/T32 proof. |
 | O03 — resolved choice | Standard variants and ordinary independently stocked fixed sets, D12. | User accepted recommendation; owner supplies representative real products. | Real SKU mapping and provider support still need T31/T40 proof; no mix-and-match builder. |
-| O04 | Nuvemshop Storefront eligibility, server token, checkout domain and total fees on a compatible plan. | Owner supplied admin reference `https://alva75.lojavirtualnuvem.com.br/admin/dashboard` (2026-12-14). This identifies a store admin URL on a platform subdomain, not Storefront eligibility, plan, token, fees or a branded checkout domain. Qualify Vercel Pro + Railway Pro and monthly Nuvemshop Essencial/Bling Cobalto candidates under D15. No account mutation, purchase or provider contact authorized. | Account-bound T30 and live T31/T32. Public-contract work may proceed. |
+| O04 | Shopify store identity/plan, Headless channel/API access, server token, storefront and checkout domains, payment/shipping, guest recovery, supported test method, and Bling integration fit. | Pedro selected Shopify (D16) and owns cost qualification (D17). No Shopify store URL, plan, Headless storefront, token availability, domain or test setup has been supplied or account-verified. The earlier Nuvemshop admin URL is historical and does not identify a Shopify account. No account mutation, purchase, provider contact or live request authorized. | Account-bound T30 and integrated live T31/T32/T40. Public contract work may proceed. |
 | O05 | Each physical sale recorded promptly through Bling POS or another workflow. | Store owner chooses operating process. | Shared-stock acceptance; do not infer this from D05. |
 | O06 | Shipping coverage, origin CEP, pickup address/hours, dispatch process and labels workflow. | Store owner supplies facts; provider preflight verifies supported workflow. | Real delivery configuration and launch. |
 | O07 | Catalog/SKU count, variant counts, stock, photos, descriptions, materials, real prices and size tables. | Owner directs synthetic examples for contract work until approved real products are available (2026-12-14). Provider parity/mapping remains blocked. | Catalog limits, data onboarding and commercial release. |

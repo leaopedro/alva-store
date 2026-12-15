@@ -1,6 +1,8 @@
-# Nuvemshop Storefront API contract baseline
+# Nuvemshop Storefront API contract baseline — superseded
 
-Status: public-documentation baseline only, refreshed 2026-12-14. Owner supplied the admin reference `https://alva75.lojavirtualnuvem.com.br/admin/dashboard`; it has not been account-verified and does not establish a branded checkout domain, plan eligibility, Storefront enablement, an enabled provider adapter or catalog/cart parity. T31 may use this note for synthetic contract work. The live adapter remains disabled until O04/T30 and the representative real-product/test prerequisites are met.
+**Status (2026-12-15): historical candidate research only.** Pedro selected Shopify (D16). This note and the pure wire module are not the active T31 baseline and establish no Shopify account capability or parity. The code remains unwired. Do not extend this contract unless the owner reopens provider selection.
+
+Status before provider selection: public-documentation baseline only, refreshed 2026-12-14. Owner supplied the admin reference `https://alva75.lojavirtualnuvem.com.br/admin/dashboard`; it was never account-verified and did not establish a branded checkout domain, plan eligibility, Storefront enablement, an enabled provider adapter or catalog/cart parity.
 
 ## Selected stable API version
 
@@ -38,7 +40,9 @@ The pure contract layer is in [`apps/api/src/commerce/nuvemshop-wire.ts`](../app
 
 `mapNuvemshopVariants` projects the parsed variants of a published, visible product into ALVA's shared variant schema. It pairs attribute names and values by position, retains the provider SKU and opaque variant ID, and derives availability from the documented stock fields. A single optionless variant gets the storefront label “Único”. Duplicate IDs or selections, inconsistent product IDs, missing SKUs and missing, zero, or unsupported prices fail the projection. Managed stock with a missing quantity also fails closed. For the synthetic product below and a caller-supplied `BRL` currency, the documented price `129.90` corresponds to 12,990 minor units. The mapper uses the promotional price when present and never substitutes a currency.
 
-The projection leaves category mapping, variant-specific imagery, HTML-to-text conversion, SKU uniqueness across products, search/pagination parity and provider cart behavior open. Duplicate SKU handling and product-level SKU uniqueness also need qualification before adapter wiring. Use representative O07 products to establish option alignment, SKU norms, Store currency and price/stock behavior. No tests or live calls ran for this contract increment.
+`mapNuvemshopSearchPage` reads the response to the fixed 30-result search request. It preserves match order, opaque product and matched-variant IDs, and the reported total. It returns the next provider page only when the pagination metadata supports one. It rejects a response for a different page or page size, inconsistent totals or item counts, and duplicate product IDs within the page. An empty result can report zero or one page, with no continuation in either case. The mapper does not produce an ALVA cursor or hydrate products. Account qualification still needs to establish provider behavior for empty results, catalog changes between pages, deduplication across pages and totals after any product filtering or hydration failures.
+
+Category mapping, variant-specific imagery, HTML-to-text conversion, SKU uniqueness, search parity and provider cart behavior remain open. Use representative O07 products to establish option alignment, SKU norms, Store currency and price/stock behavior before adapter wiring. No tests or live calls ran for these contract increments.
 
 ### Synthetic wire examples
 
@@ -83,12 +87,12 @@ Product with size variants and a decimal-string price:
 }
 ```
 
-Paginated search result; ALVA must preserve the provider total and not imply that one page is the whole catalog:
+Final page of a synthetic 31-match search. The mapper preserves the reported total of 31 and returns no next page.
 
 ```json
 {
-  "data": [{ "id": 123456, "name": "Synthetic linen top", "handle": "synthetic-linen-top", "matched_variant_id": null }],
-  "pagination": { "page": 1, "per_page": 30, "total": 47, "total_pages": 2 },
+  "data": [{ "id": 123456, "name": "Synthetic linen top", "handle": "synthetic-linen-top", "matched_variant_id": 987001 }],
+  "pagination": { "page": 2, "per_page": 30, "total": 31, "total_pages": 2 },
   "sort_by": "price-ascending",
   "facets": []
 }
