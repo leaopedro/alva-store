@@ -180,6 +180,223 @@ export const SHOPIFY_CATALOG_OPERATIONS = {
   },
 } as const;
 
+// Preserve the full Cart ID, including its secret key. Only the server may consume it.
+const CartCapability = OpaqueId.brand<'ShopifyCartCapability'>();
+const HttpsUrl = z.url({ protocol: /^https$/ });
+// This validates URL syntax only. A future live redirect must separately verify the
+// configured Shopify checkout host before treating the URL as a capability.
+const CheckoutUrl = z.string().refine(value => {
+  const url = HttpsUrl.safeParse(value);
+  return url.success && url.data === value;
+});
+const DiscountApplication = z.object({
+  __typename: z.string(),
+  allocationMethod: z.string(),
+  targetSelection: z.string(),
+  targetType: z.string(),
+  totalAllocatedAmount: ShopifyMoneyV2Schema,
+  value: z.discriminatedUnion('__typename', [
+    ShopifyMoneyV2Schema.extend({ __typename: z.literal('MoneyV2') }),
+    z.object({ __typename: z.literal('PricingPercentageValue'), percentage: z.number() }),
+  ]),
+});
+const BaseCartLine = z.object({
+  id: OpaqueId,
+  viewKey: z.string().min(1).nullable(),
+  quantity: z.number().int().nonnegative(),
+  attributes: z.array(z.object({ key: z.string() })),
+  merchandise: z.object({
+    __typename: z.literal('ProductVariant'),
+    id: OpaqueId,
+    availableForSale: z.boolean(),
+    currentlyNotInStock: z.boolean(),
+    requiresComponents: z.boolean(),
+    selectedOptions: ProductVariant.shape.selectedOptions,
+    image: Image.nullable(),
+    product: z.object({ id: OpaqueId, title: z.string(), requiresSellingPlan: z.boolean() }),
+  }),
+  cost: z.object({
+    amountPerQuantity: ShopifyMoneyV2Schema,
+    compareAtAmountPerQuantity: ShopifyMoneyV2Schema.nullable(),
+    subtotalAmount: ShopifyMoneyV2Schema,
+    totalAmount: ShopifyMoneyV2Schema,
+  }),
+  discountAllocations: z.array(z.object({
+    discountedAmount: ShopifyMoneyV2Schema,
+    targetType: z.string(),
+    sourceDiscountApplication: DiscountApplication,
+  })),
+});
+const CartLine = z.discriminatedUnion('__typename', [
+  BaseCartLine.extend({
+    __typename: z.literal('CartLine'),
+    instructions: z.object({ canRemove: z.boolean(), canUpdateQuantity: z.boolean() }),
+    parentRelationship: z.object({ parent: z.object({ id: OpaqueId }) }).nullable(),
+  }),
+  // Grouped merchandise is outside ALVA's ordinary fixed-set model.
+  BaseCartLine.extend({ __typename: z.literal('ComponentizableCartLine') }),
+]);
+const CartSnapshot = z.object({
+  id: CartCapability,
+  totalQuantity: z.number().int().nonnegative(),
+  cost: z.object({
+    checkoutChargeAmount: ShopifyMoneyV2Schema,
+    subtotalAmount: ShopifyMoneyV2Schema,
+    subtotalAmountEstimated: z.boolean(),
+    totalAmount: ShopifyMoneyV2Schema,
+    totalAmountEstimated: z.boolean(),
+  }),
+  discountApplications: z.array(DiscountApplication),
+  discountCodes: z.array(z.object({ code: z.string(), applicable: z.boolean() })),
+  appliedGiftCards: z.array(z.object({ presentmentAmountUsed: ShopifyMoneyV2Schema })),
+  lines: connection(CartLine),
+});
+// Preserve Shopify's costs and permissions without imposing ALVA CartView's arithmetic or edit flag.
+const CartMutationPayload = z.object({
+  cart: CartSnapshot.nullable(),
+  userErrors: z.array(z.object({ code: z.string().nullable(), field: z.array(z.string()).nullable(), message: z.string() })),
+  warnings: z.array(z.object({ code: z.string(), message: z.string(), target: OpaqueId })),
+}).nullable();
+
+const cartFragments = `
+  fragment AlvaCartDiscountApplication on BaseCartDiscountApplication {
+    __typename
+    allocationMethod
+    targetSelection
+    targetType
+    totalAllocatedAmount { ${moneyFields} }
+    value {
+      __typename
+      ... on MoneyV2 { ${moneyFields} }
+      ... on PricingPercentageValue { percentage }
+    }
+  }
+
+  fragment AlvaCartValues on Cart {
+    id
+    totalQuantity
+    cost {
+      checkoutChargeAmount { ${moneyFields} }
+      subtotalAmount { ${moneyFields} }
+      subtotalAmountEstimated
+      totalAmount { ${moneyFields} }
+      totalAmountEstimated
+    }
+    discountApplications { ...AlvaCartDiscountApplication }
+    discountCodes { code applicable }
+    appliedGiftCards { presentmentAmountUsed { ${moneyFields} } }
+  }
+
+  fragment AlvaCartLineValues on BaseCartLine {
+    __typename
+    id
+    viewKey
+    quantity
+    attributes { key }
+    merchandise {
+      __typename
+      ... on ProductVariant {
+        id
+        availableForSale
+        currentlyNotInStock
+        requiresComponents
+        selectedOptions { name value }
+        image { ${imageFields} }
+        product { id title requiresSellingPlan }
+      }
+    }
+    cost {
+      amountPerQuantity { ${moneyFields} }
+      compareAtAmountPerQuantity { ${moneyFields} }
+      subtotalAmount { ${moneyFields} }
+      totalAmount { ${moneyFields} }
+    }
+    discountAllocations(lineLevelOnly: false) {
+      discountedAmount { ${moneyFields} }
+      targetType
+      sourceDiscountApplication { ...AlvaCartDiscountApplication }
+    }
+    ... on CartLine {
+      instructions { canRemove canUpdateQuantity }
+      parentRelationship { parent { id } }
+    }
+  }
+`;
+const cartLinePageFields = `
+  nodes { ...AlvaCartLineValues }
+  pageInfo { ${pageInfoFields} }
+`;
+const cartMutationFields = `
+  cart {
+    ...AlvaCartValues
+    lines(first: $linesFirst) { ${cartLinePageFields} }
+  }
+  userErrors { code field message }
+  warnings { code message target }
+`;
+
+/** Private response shapes. A parsed mutation payload is not confirmation of a cart change. */
+export const SHOPIFY_CART_OPERATIONS = {
+  read: {
+    document: `
+      query AlvaShopifyCart($cartId: ID!, $linesFirst: Int!, $linesAfter: String) {
+        cart(id: $cartId) {
+          ...AlvaCartValues
+          lines(first: $linesFirst, after: $linesAfter) { ${cartLinePageFields} }
+        }
+      }
+      ${cartFragments}
+    `,
+    dataSchema: z.object({ cart: CartSnapshot.nullable() }),
+  },
+  create: {
+    document: `
+      mutation AlvaShopifyCartCreate($input: CartInput!, $linesFirst: Int!) {
+        cartCreate(input: $input) { ${cartMutationFields} }
+      }
+      ${cartFragments}
+    `,
+    dataSchema: z.object({ cartCreate: CartMutationPayload }),
+  },
+  add: {
+    document: `
+      mutation AlvaShopifyCartAdd($cartId: ID!, $lines: [CartLineInput!]!, $linesFirst: Int!) {
+        cartLinesAdd(cartId: $cartId, lines: $lines) { ${cartMutationFields} }
+      }
+      ${cartFragments}
+    `,
+    dataSchema: z.object({ cartLinesAdd: CartMutationPayload }),
+  },
+  update: {
+    document: `
+      mutation AlvaShopifyCartUpdate($cartId: ID!, $lines: [CartLineUpdateInput!]!, $linesFirst: Int!) {
+        cartLinesUpdate(cartId: $cartId, lines: $lines) { ${cartMutationFields} }
+      }
+      ${cartFragments}
+    `,
+    dataSchema: z.object({ cartLinesUpdate: CartMutationPayload }),
+  },
+  remove: {
+    // Shopify requires exactly one of lineIds or viewKeys. The caller resolves it from the current cart.
+    document: `
+      mutation AlvaShopifyCartRemove($cartId: ID!, $lineIds: [ID!], $viewKeys: [String!], $linesFirst: Int!) {
+        cartLinesRemove(cartId: $cartId, lineIds: $lineIds, viewKeys: $viewKeys) { ${cartMutationFields} }
+      }
+      ${cartFragments}
+    `,
+    dataSchema: z.object({ cartLinesRemove: CartMutationPayload }),
+  },
+  checkout: {
+    // Retrieve only at the explicit handoff. Verify the configured HTTPS host before redirecting.
+    document: `
+      query AlvaShopifyCartCheckout($cartId: ID!) {
+        cart(id: $cartId) { checkoutUrl }
+      }
+    `,
+    dataSchema: z.object({ cart: z.object({ checkoutUrl: CheckoutUrl }).nullable() }),
+  },
+} as const;
+
 const TopLevelErrorCode = z.enum([
   'THROTTLED', 'ACCESS_DENIED', 'SHOP_INACTIVE', 'INTERNAL_SERVER_ERROR', 'MAX_COMPLEXITY_EXCEEDED',
 ]);
@@ -196,7 +413,7 @@ type ShopifyGraphqlResult<Data> =
   | { kind: 'invalid_response' }
   | { kind: 'graphql_error'; codes: (z.infer<typeof TopLevelErrorCode> | 'unknown')[]; hasPartialData: boolean };
 
-/** Partial data is never returned as a successful catalog response. */
+/** Reject partial data before the caller interprets any catalog or cart result. */
 export function parseShopifyGraphql<Data>(dataSchema: z.ZodType<Data>, input: unknown): ShopifyGraphqlResult<Data> {
   const envelope = GraphqlEnvelope.safeParse(input);
   if (!envelope.success) return { kind: 'invalid_response' };
