@@ -6,7 +6,7 @@
 
 D01–D09 e as respostas posteriores autorizam planejar uma loja operacional pt-BR/BRL, frontend independente, checkout e confirmação/acompanhamento S09 hospedados, variantes comuns e conjuntos fixos comuns, Bling Cobalto como referência, estoque compartilhado, entrega/retirada e Pix/cartão. A orientação mais recente escolhe **Vercel + Railway** e delega a melhor stack para esses hosts; substitui a proposta Astro/Cloudflare. A meta de planejamento agora é **R$350/mês**, substituindo R$200, sem autorizar gastos. D03 substitui a composição de checkout próprio sugerida na especificação §11.2, preservando resultados e recuperação.
 
-Nuvemshop permanece candidata; acesso, custo completo e capacidades dependem de O04. As decisões aceitas ficam no [contexto](planning-context.md), não são comprovadas por este desenho. Newsletter permanece no escopo S13 até resolução explícita de O08. D13 autoriza implementação e verificação locais reversíveis. Criar contas, contratar, alterar provedores, publicar ou executar compras de teste requer autorização separada.
+Shopify é o provedor de comércio selecionado em D16; a conta, o acesso à API, os domínios, os meios de pagamento/teste e a integração com Bling ainda não foram qualificados em O04. A decisão consta no [contexto de planejamento](planning-context.md), mas não é comprovada por este desenho. O S13 permanece no escopo até O08 ser resolvida explicitamente. D13 autoriza implementação e verificação locais reversíveis. Criação de conta, configuração do provedor, assinaturas, publicação e compras de teste exigem autorização separada.
 
 ## 2. Aplicação e módulos
 
@@ -58,7 +58,7 @@ CSS nativo + CSS Modules e variáveis semânticas da fonte são suficientes para
 flowchart LR
     B[Navegador] -->|HTTPS mesma origem| W[Next.js / Vercel]
     W -->|HTTPS autenticado / contratos v1| A[Fastify / Railway]
-    A --> C[Nuvemshop candidata]
+    A --> C[Shopify]
     B -->|handoff validado| H[Checkout e S09 hospedados]
     C <-->|conector nativo| E[Bling]
 ```
@@ -67,7 +67,7 @@ A [rede privada Railway](https://docs.railway.com/networking/private-networking)
 
 ## 3. Propriedade e direção dos dados
 
-**Proposta de autoridade operacional:** Bling administra SKU e estoque; a integração suportada envia saldo à Nuvemshop. Nuvemshop administra conteúdo comercial aprovado, mídia e preço publicados, recebe pedidos e transmite-os ao Bling. Desabilitar exportações concorrentes que sobrescrevam esses campos; a configuração real deve provar essa direção. Pagamento e situação do pedido vêm do provedor, nunca de inferência do ERP ou do frontend.
+**Proposta de autoridade operacional:** Bling administra SKU e estoque; a integração suportada envia o saldo para Shopify. Shopify administra conteúdo comercial aprovado, mídia e preços publicados, recebe pedidos e os envia ao Bling. Desabilitar exportações concorrentes que sobrescrevam esses campos; a configuração real deve provar essa direção. Pagamento e situação do pedido vêm de Shopify, nunca de inferência do ERP ou do frontend.
 
 Cada unidade vendável associa um SKU único do ERP a um `variantId` estável do comércio. ID, SKU e slug são distintos; não reconstruir identidade por nome, posição ou tamanho. Favoritos usam `productId`; linhas usam `variantId`. Mudança de slug preserva identidade e exige redirecionamento aprovado. A escolha aceita de variantes comuns/conjuntos fixos significa que um conjunto vendido como unidade tem SKU e saldo próprios, como produto comum; não autoriza kit nativo rejeitado pela API nem composição independente de partes. Os produtos reais de O07 ainda precisam provar esse mapeamento.
 
@@ -133,7 +133,7 @@ Quantidade é inteiro não negativo; zero remove. `addOne` deriva o alvo dentro 
 
 ## 6. API privada da própria loja
 
-Os caminhos seguintes são **propostas ALVA**, não endpoints alegados da Nuvemshop. JSON de erro usa código estável, mensagem segura, referência aleatória de diagnóstico e espera opcional; nunca objeto bruto do fornecedor.
+Os caminhos seguintes são **propostas ALVA**, não endpoints da Shopify. JSON de erro usa código estável, mensagem segura, referência aleatória de diagnóstico e espera opcional; nunca expor o objeto bruto do provedor.
 
 | Contrato | Entrada → saída |
 | --- | --- |
@@ -267,7 +267,7 @@ Preservar todos os IDs aplicáveis da fonte e a [matriz do plano](implementation
 
 | Incerteza material | Resolução / efeito sobre desenho |
 | --- | --- |
-| O04: elegibilidade Storefront, fees, token, catálogo/checkout e recuperação | Confirmação do fornecedor e preflight autorizado. Falha reabre fornecedor e §§3/5–8; não adiciona banco ou conector automaticamente. |
+| O04: acesso à conta/plano Shopify, credenciais da API, domínios, catálogo/checkout/recuperação e capacidade de teste | Evidências da conta e preflight autorizado. Uma falha reabre a escolha do provedor e §§3/5–8; não adiciona automaticamente banco ou conector personalizado. |
 | Contratos cart/ambiguidades e coordenação real de navegador | Experimento autorizado com pergunta/resultado observável em T22/T31. Sem reconciliação demonstrável, edição/compra afetada não é aceita comercialmente. |
 | Custo e uso de Vercel Pro/Railway candidato, incluindo substituto | Decisão/evidência O10/O11/T30. Plano necessário acima da meta exige nova decisão; indisponibilidade de plano compatível reabre o pacote de hospedagem. |
 | Barreira WAF, ingressos e pares restauráveis | Ensaio autorizado T52 dos dois hosts. Falha é blocker de release e reabre §10.3, sem fabricar capacidade de plataforma. |
