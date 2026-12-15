@@ -21,7 +21,7 @@ Bling publishes a Shopify integration with product linking, SKU use, stock updat
 ### Account evidence still needed
 
 1. Shopify shop domain `mhphcq-xc.myshopify.com`, Basic plan, Headless channel, **Alva Headless** storefront, required permissions enabled (owner-confirmed), and selected public domain `alvapraiadorosa.com` are owner-reported/screenshot-confirmed; no direct account inspection occurred. The screenshot displays 10/16 selected scopes but not their individual labels.
-2. Confirm the private token can be stored in Railway without sharing its value; record only its secret-store location/version.
+2. Confirm the private token is configured exclusively in Railway and record only its secret-store reference.
 3. When the website is ready, connect `alvapraiadorosa.com` to Vercel and verify DNS/HTTPS. Qualify the exact checkout host returned by Shopify with HTTPS and redirect behavior. The Headless wallet-domain field is empty and separate; use it only if wallet support is approved.
 4. Brazil/BRL market and representative published O07 product data for mapping/search/stock/price evidence.
 5. Shopify payment/shipping/pickup configuration, guest confirmation/order-status behavior, and an approved isolated no-charge test method with cleanup procedure.
