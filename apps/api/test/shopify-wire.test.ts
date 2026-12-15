@@ -61,7 +61,7 @@ const syntheticCartLine = {
   __typename: 'CartLine',
   id: 'gid://shopify/CartLine/synthetic-01',
   viewKey: null,
-  quantity: 1,
+  quantity: 2,
   attributes: [],
   merchandise: {
     __typename: 'ProductVariant',
@@ -76,8 +76,8 @@ const syntheticCartLine = {
   cost: {
     amountPerQuantity: syntheticMoney,
     compareAtAmountPerQuantity: null,
-    subtotalAmount: syntheticMoney,
-    totalAmount: syntheticMoney,
+    subtotalAmount: { amount: '39.90', currencyCode: 'BRL' },
+    totalAmount: { amount: '37.90', currencyCode: 'BRL' },
   },
   discountAllocations: [{
     discountedAmount: { amount: '2.00', currencyCode: 'BRL' },
@@ -89,12 +89,12 @@ const syntheticCartLine = {
 };
 const syntheticCart = {
   id: 'gid://shopify/Cart/synthetic-cart?key=synthetic-key',
-  totalQuantity: 1,
+  totalQuantity: 2,
   cost: {
-    checkoutChargeAmount: syntheticMoney,
-    subtotalAmount: syntheticMoney,
+    checkoutChargeAmount: { amount: '33.90', currencyCode: 'BRL' },
+    subtotalAmount: syntheticCartLine.cost.subtotalAmount,
     subtotalAmountEstimated: false,
-    totalAmount: syntheticMoney,
+    totalAmount: { amount: '36.90', currencyCode: 'BRL' },
     totalAmountEstimated: false,
   },
   discountApplications: [syntheticMoneyDiscount, syntheticPercentageDiscount],
@@ -180,8 +180,8 @@ describe('Shopify Storefront wire contract (synthetic only)', () => {
     for (const operation of [SHOPIFY_CART_OPERATIONS.create, SHOPIFY_CART_OPERATIONS.add,
       SHOPIFY_CART_OPERATIONS.update, SHOPIFY_CART_OPERATIONS.remove]) {
       const key = Object.keys(operation.dataSchema.shape)[0]!;
-      expect(parseShopifyGraphql(operation.dataSchema, { data: { [key]: mutationData.cartCreate } }).kind)
-        .toBe('ready');
+      const data = { [key]: mutationData.cartCreate };
+      expect(parseShopifyGraphql(operation.dataSchema, { data })).toEqual({ kind: 'ready', data });
     }
     expect(parseShopifyGraphql(SHOPIFY_CART_OPERATIONS.create.dataSchema, { data: {
       cartCreate: { ...mutationData.cartCreate, cart: { ...syntheticCart, lines: {
