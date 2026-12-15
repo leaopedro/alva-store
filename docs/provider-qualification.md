@@ -18,13 +18,19 @@ Shopify's Headless channel supports custom stacks such as Next.js/Vercel, but Sh
 
 Bling publishes a Shopify integration with product linking, SKU use, stock updates, order imports and status mapping. Public documentation establishes that a supported connector exists, not its setup or behavior on ALVA's accounts. Real product identity, one-writer field ownership, sold-price preservation, payment/stock lifecycle and sync delay remain T40–T41 qualification work. [Bling Shopify setup](https://ajuda.bling.com.br/hc/pt-br/articles/4418750396311-Configura%C3%A7%C3%A3o-da-Shopify), [product linking](https://ajuda.bling.com.br/hc/pt-br/articles/360046278034-Produtos-da-Shopify-Informa%C3%A7%C3%B5es-Gerais), [order import and status mapping](https://ajuda.bling.com.br/hc/pt-br/articles/360046279114-Pedidos-de-venda-da-Shopify).
 
+### Owner-supplied payments screen
+
+The Shopify admin payment settings screenshot shows **Pix, oferecido por Appmax** in **Modo de teste**. Shopify displays a banner that real transactions will not be processed for that method. The main payment-provider section shows **Escolher um provedor**. The **Mais formas de pagamento** section lists PayPal without a visible activation status. The screenshot establishes the displayed Pix setting. The card provider, PayPal activation, store sales status and end-to-end checkout behavior remain unverified.
+
+Appmax documents that **Pix Transparente**, when enabled, presents the pending Pix in Shopify checkout and creates the Shopify order after payment confirmation. An unpaid expiry remains in Appmax and leaves an abandoned checkout in Shopify without an order ID. Confirm the ALVA variant and the supported no-charge Shopify app procedure before testing. The Phase 3 test must observe guest pending, expiry and recovery before a Shopify order exists. The Phase 4 test must observe when stock and Bling records change. [Appmax Pix Transparente](https://help-center.appmax.com.br/artigos/pix-transparente-na-shopify), [Appmax Shopify integration](https://help-center.appmax.com.br/artigos/integrando-com-a-shopify).
+
 ### Account evidence still needed
 
 1. Shopify shop domain `mhphcq-xc.myshopify.com`, Basic plan, Headless channel, **Alva Headless** storefront, required permissions enabled (owner-confirmed), and selected public domain `alvapraiadorosa.com` are owner-reported/screenshot-confirmed; no direct account inspection occurred. The screenshot displays 10/16 selected scopes but not their individual labels.
 2. Confirm the private token is configured exclusively in Railway and record only its secret-store reference.
 3. When the website is ready, connect `alvapraiadorosa.com` to Vercel and verify DNS/HTTPS. Qualify the exact checkout host returned by Shopify with HTTPS and redirect behavior. The Headless wallet-domain field is empty and separate; use it only if wallet support is approved.
 4. Brazil/BRL market and representative published O07 product data for mapping/search/stock/price evidence.
-5. Shopify payment/shipping/pickup configuration, guest confirmation/order-status behavior, and an approved isolated no-charge test method with cleanup procedure.
+5. Shopify card provider status, Appmax Pix app test procedure and account behavior, shipping/pickup configuration, guest confirmation and recovery, and an approved isolated no-charge test with cleanup.
 6. The Vercel buyer-IP path in the authorized hosted environment. Demonstrate direct Vercel ingress, reconstruction of a single validated platform client IP over the authenticated Vercel-to-Railway link, and rejection of spoofed or missing metadata before a buyer-originated Shopify call.
 7. Bling's actual Shopify connection and lifecycle settings. Pedro owns cost qualification and supplies cost evidence for release readiness.
 
