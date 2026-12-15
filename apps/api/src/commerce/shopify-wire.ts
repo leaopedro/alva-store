@@ -183,12 +183,23 @@ export const SHOPIFY_CATALOG_OPERATIONS = {
 // Preserve the full Cart ID, including its secret key. Only the server may consume it.
 const CartCapability = OpaqueId.brand<'ShopifyCartCapability'>();
 const HttpsUrl = z.url({ protocol: /^https$/ });
-// This validates URL syntax only. A future live redirect must separately verify the
-// configured Shopify checkout host before treating the URL as a capability.
+// This validates URL syntax only. Use the configured-host check before handoff.
 const CheckoutUrl = z.string().refine(value => {
   const url = HttpsUrl.safeParse(value);
   return url.success && url.data === value;
 });
+
+/** Validate against Railway's account-qualified hostname and preserve the provider URL verbatim. */
+export function validateShopifyCheckoutUrl(value: string, configuredHostname: string | undefined): string | null {
+  if (!configuredHostname || /[^\x21-\x7E]|\\/.test(value) || !CheckoutUrl.safeParse(value).success) return null;
+
+  const hostname = configuredHostname.toLowerCase();
+  const authority = /^https:\/\/([^/?#]+)/i.exec(value)?.[1]?.toLowerCase();
+  // Raw authority matching rejects credentials and alternate spellings the URL parser normalizes.
+  if (authority !== hostname && authority !== `${hostname}:443`) return null;
+  return new URL(value).hostname === hostname ? value : null;
+}
+
 const DiscountApplication = z.object({
   __typename: z.string(),
   allocationMethod: z.string(),

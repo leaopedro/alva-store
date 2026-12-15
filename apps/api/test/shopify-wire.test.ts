@@ -6,6 +6,7 @@ import {
   SHOPIFY_CATALOG_OPERATIONS,
   SHOPIFY_STOREFRONT_VERSION,
   shopifyBrlMinor,
+  validateShopifyCheckoutUrl,
 } from '../src/commerce/shopify-wire.js';
 
 const syntheticMoney = { amount: '19.95', currencyCode: 'BRL' };
@@ -87,7 +88,7 @@ const syntheticCartLine = {
   parentRelationship: null,
 };
 const syntheticCart = {
-  id: 'gid://shopify/Cart/synthetic-cart',
+  id: 'gid://shopify/Cart/synthetic-cart?key=synthetic-key',
   totalQuantity: 1,
   cost: {
     checkoutChargeAmount: syntheticMoney,
@@ -167,8 +168,8 @@ describe('Shopify Storefront wire contract (synthetic only)', () => {
   });
 
   it('parses synthetic cart read and mutation payloads including permissions, costs, warnings, and user errors', () => {
-    expect(parseShopifyGraphql(SHOPIFY_CART_OPERATIONS.read.dataSchema, { data: { cart: syntheticCart } }).kind)
-      .toBe('ready');
+    expect(parseShopifyGraphql(SHOPIFY_CART_OPERATIONS.read.dataSchema, { data: { cart: syntheticCart } }))
+      .toEqual({ kind: 'ready', data: { cart: syntheticCart } });
     const mutationData = {
       cartCreate: {
         cart: syntheticCart,
@@ -209,6 +210,37 @@ describe('Shopify Storefront wire contract (synthetic only)', () => {
     expect(shopifyBrlMinor({ amount: '12.3', currencyCode: 'BRL' })).toBe(1230);
     expect(shopifyBrlMinor({ amount: '12.34', currencyCode: 'BRL' })).toBe(1234);
     expect(shopifyBrlMinor({ amount: '90071992547409.91', currencyCode: 'BRL' })).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
+  it('preserves the opaque checkout URL when the configured HTTPS hostname matches', () => {
+    const url = 'https://CHECKOUT.example.invalid:443/synthetic/%2f?key=synthetic%2Bvalue&one=1&one=2';
+    expect(validateShopifyCheckoutUrl(url, 'checkout.example.invalid')).toBe(url);
+  });
+
+  it('rejects checkout URLs outside the configured HTTPS authority', () => {
+    const hostname = 'checkout.example.invalid';
+    for (const value of [
+      'http://checkout.example.invalid/synthetic',
+      '//checkout.example.invalid/synthetic',
+      'https:///checkout.example.invalid/synthetic',
+      'https://unrelated.example.invalid/synthetic',
+      'https://checkout.example.invalid.unrelated.invalid/synthetic',
+      'https://sub.checkout.example.invalid/synthetic',
+      'https://checkout.example.invalid:8443/synthetic',
+      'https://user:secret@checkout.example.invalid/synthetic',
+      'https://@checkout.example.invalid/synthetic',
+      'https://checkout.example.invalid@unrelated.example.invalid/synthetic',
+      'https://%63heckout.example.invalid/synthetic',
+      'https://checkout.example.invalid\\synthetic',
+      'https://checkout.example.invalid/synthetic\n',
+    ]) expect(validateShopifyCheckoutUrl(value, hostname)).toBeNull();
+  });
+
+  it('requires an explicit bare hostname before approving a checkout URL', () => {
+    const url = 'https://checkout.example.invalid/synthetic';
+    for (const hostname of [undefined, '', '*.example.invalid', 'https://checkout.example.invalid', 'checkout.example.invalid:443']) {
+      expect(validateShopifyCheckoutUrl(url, hostname)).toBeNull();
+    }
   });
 
   it('rejects invalid, negative, non-BRL, sub-cent, and unsafe-range money values', () => {
