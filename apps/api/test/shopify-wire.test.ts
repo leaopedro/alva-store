@@ -240,10 +240,15 @@ describe('Shopify Storefront wire contract (synthetic only)', () => {
 
   it('requires an explicit bare hostname before approving a checkout URL', () => {
     const url = 'https://checkout.example.invalid/synthetic';
-    for (const hostname of [undefined, '', '*.example.invalid', 'https://checkout.example.invalid', 'checkout.example.invalid:443']) {
+    for (const hostname of [undefined, '', 'https://checkout.example.invalid']) {
       expect(validateShopifyCheckoutUrl(url, hostname)).toBeNull();
     }
-    expect(validateShopifyCheckoutUrl('https://checkout.example.invalid:443/synthetic', 'checkout.example.invalid:443')).toBeNull();
+    for (const malformed of [
+      '*.example.invalid', 'checkout..example.invalid', 'check_out.example.invalid',
+      'checkout.example.invalid.', 'checkout.example.invalid:443', 'localhost', '127.0.0.1', '[::1]',
+    ]) {
+      expect(validateShopifyCheckoutUrl(`https://${malformed}/synthetic`, malformed)).toBeNull();
+    }
   });
 
   it('rejects invalid, negative, non-BRL, sub-cent, and unsafe-range money values', () => {
