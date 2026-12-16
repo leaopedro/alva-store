@@ -1,6 +1,6 @@
 # Configuration and compatibility baseline
 
-This is the T01/T02 configuration seed consumed by T52, not a deployed release manifest. Delivery is local; no host projects, commerce store, checkout domain or ERP connection is provisioned or qualified here. Source/configuration changes require fresh evidence at the consuming gate. Secret values and buyer capabilities do not belong in this record.
+This is the T01/T02 configuration seed consumed by T52. The only hosted setup recorded here is the staged Railway fixture configuration. Source and configuration changes require fresh evidence at the consuming gate. Secret values and buyer capabilities do not belong in this record.
 
 ## Current environment bindings
 
@@ -9,12 +9,27 @@ This is the T01/T02 configuration seed consumed by T52, not a deployed release m
 | Local production preview | `http://127.0.0.1:3100` / `http://127.0.0.1:4100` | `fixture`; separate read/operations tokens generated in child-process environments by `scripts/local-runtime.mjs` | Implemented; API binds `::` and `PORT=4100`; no real payment or subscription operation |
 | Local development | Same loopback origins | Same isolated fixture selection and ephemeral tokens | Implemented; contracts must build before consumers and remain current during development |
 | Test | Injection uses `https://alva.test`; Playwright uses the local preview above | Explicit nonproduction fixture inputs; no real credentials | Implemented; not a provisioned public environment |
-| Hosted preview | Unprovisioned; no API URL or ALVA origin assigned | No credentials installed; production-store access prohibited | Blocked on separately authorized host/account setup |
+| Hosted preview | Railway API configuration staged with an API-only placeholder origin. API URL and Vercel origin pending. | Preview fixture mode and distinct fixture credentials staged in Railway. | Staged only. Deployment and hosted verification pending. |
 | Production | Unprovisioned; no domain or API URL assigned | No service/provider credentials or cookie/review keys installed | Blocked on O04/O10/O11 and live phase evidence; fixture startup is rejected and live adapter remains unavailable |
 
 `ALVA_DEPLOYMENT_ENV`, `ALVA_COMMERCE_MODE`, `ALVA_PUBLIC_ORIGIN`, `ALVA_API_URL`, `ALVA_SERVICE_READ_TOKEN`, `ALVA_SERVICE_OPERATIONS_TOKEN` and `PORT` are documented by `.env.example`. `ALVA_FIXTURE_SCENARIO` selects only a known nonproduction fixture scenario; absence selects normal data. The runner supplies local values without saving secrets. `ALVA_CART_COOKIE_KEY` and `ALVA_CART_REVIEW_KEY` are separate API-only 32-byte hex keys. Optional local overrides belong only in ignored files; real credentials have not been requested or stored.
 
-Current secret references are **ephemeral process memory only**, with no persistent version and no recovery after runner shutdown. On a later authorized deployment, service read/operations references belong separately to Vercel server environment settings and Railway service environment settings. The local launcher passes fixture cookie and review keys only to the API child. Provider credentials and hosted cart keys belong only to Railway. No hosted values have been provisioned. Each provisioned environment must record its actual project/service reference and native secret version/location before qualification. Proposed storage locations do not assert account access or configured secrets.
+Local secrets are ephemeral and injected by the runner. The hosted fixture secret location is the staged Railway service variables for `intelligent-surprise / staging / alva-api`. On a later authorized deployment, Vercel and Railway each hold their server-side service credentials. Shopify provider credentials and hosted cart keys belong only to Railway. Record the environment reference and native secret version or location before qualification.
+
+### Railway staging draft
+
+Railway CLI readback on 2026-12-16 confirmed the `alva-api` draft is staged, with source `leaopedro/alva-store` on `main` and the repository root as the build context.
+
+| Setting | Staged value |
+| --- | --- |
+| Build command | `pnpm --filter '@alva/api...' build` |
+| Start command | `pnpm --filter @alva/api start` |
+| Healthcheck path | `/health` |
+| Fixture mode | `ALVA_DEPLOYMENT_ENV=preview` and `ALVA_COMMERCE_MODE=fixture` |
+| API-only placeholder origin | `ALVA_PUBLIC_ORIGIN=https://alva-staging.invalid`. Replace it with the exact Vercel staging origin before connecting the frontend. |
+| Fixture secret references | `ALVA_SERVICE_READ_TOKEN`, `ALVA_SERVICE_OPERATIONS_TOKEN`, `ALVA_CART_COOKIE_KEY`, and `ALVA_CART_REVIEW_KEY` in the staging API service. |
+
+The patch has no applied timestamp and the service has no deployment. The Shopify token remains outside this fixture configuration.
 
 ## Contract and runtime pair
 
