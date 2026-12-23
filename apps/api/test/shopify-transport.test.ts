@@ -28,6 +28,7 @@ const addLine = {
   variables: { cartId, lines: [{ merchandiseId: 'gid://shopify/ProductVariant/synthetic', quantity: 1 }], linesFirst: 8 },
 };
 const responseHeaders = { 'X-Shopify-API-Version': '2026-10' };
+const responseByteLimit = 1024 * 1024;
 
 describe('Shopify buyer transport contract (synthetic only)', () => {
   it.each([buyerIp, '2001:db8::10'])('sends a pinned private request and preserves the canonical cart for %s', async ip => {
@@ -84,29 +85,29 @@ describe('Shopify buyer transport contract (synthetic only)', () => {
 
   it.each([{}, { 'X-Shopify-API-Version': '2027-01' }])('rejects a missing or unexpected response version (%j)', async headers => {
     const response = Response.json({ data: { cart } }, { headers: new Headers(headers as Record<string, string>) });
-    const json = vi.spyOn(response, 'json');
+    const cancel = vi.spyOn(response.body!, 'cancel');
     const send = vi.fn().mockResolvedValue(response);
     expect(await sendShopifyBuyerOperation(config, readCart, send)).toEqual({ kind: 'version_mismatch' });
-    expect(json).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledOnce();
     expect(send).toHaveBeenCalledOnce();
   });
 
   it.each([302, 401, 429, 503])('returns only a safe HTTP status without retrying (%s)', async status => {
     const response = new Response('Private provider error detail.', { status, headers: responseHeaders });
-    const json = vi.spyOn(response, 'json');
+    const cancel = vi.spyOn(response.body!, 'cancel');
     const send = vi.fn().mockResolvedValue(response);
     expect(await sendShopifyBuyerOperation(config, addLine, send)).toEqual({ kind: 'http_error', status });
-    expect(json).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledOnce();
     expect(send).toHaveBeenCalledOnce();
   });
 
   it('rejects a redirect followed by a misconfigured injected sender', async () => {
     const response = Response.json({ data: { cart } }, { headers: responseHeaders });
     vi.spyOn(response, 'redirected', 'get').mockReturnValue(true);
-    const json = vi.spyOn(response, 'json');
+    const cancel = vi.spyOn(response.body!, 'cancel');
     const send = vi.fn().mockResolvedValue(response);
     expect(await sendShopifyBuyerOperation(config, readCart, send)).toEqual({ kind: 'transport_error' });
-    expect(json).not.toHaveBeenCalled();
+    expect(cancel).toHaveBeenCalledOnce();
     expect(send).toHaveBeenCalledOnce();
   });
 
@@ -119,6 +120,46 @@ describe('Shopify buyer transport contract (synthetic only)', () => {
     const malformed = vi.fn().mockResolvedValue(response);
     expect(await sendShopifyBuyerOperation(config, addLine, malformed)).toEqual({ kind: 'invalid_response' });
     expect(malformed).toHaveBeenCalledOnce();
+  });
+
+  it('accepts a response at the decoded byte limit with UTF-8 split across chunks', async () => {
+    const data = { cart: { ...cart, discountCodes: [{ code: 'CAFÉ', applicable: true }] } };
+    const json = Buffer.from(JSON.stringify({ data }));
+    const split = json.indexOf('É') + 1;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(Buffer.alloc(responseByteLimit - json.byteLength, ' '));
+        controller.enqueue(json.subarray(0, split));
+        controller.enqueue(json.subarray(split));
+        controller.close();
+      },
+    });
+    const send = vi.fn().mockResolvedValue(new Response(stream, { headers: responseHeaders }));
+
+    expect(await sendShopifyBuyerOperation(config, readCart, send)).toEqual({ kind: 'ready', data });
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it('cancels an open response that crosses the decoded byte limit without replaying the mutation', async () => {
+    const data = { cartLinesAdd: { cart: { ...cart, discountCodes: [{ code: 'CAFÉ', applicable: true }] }, userErrors: [], warnings: [] } };
+    const json = Buffer.from(JSON.stringify({ data }));
+    const cancel = vi.fn();
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(Buffer.alloc(responseByteLimit - json.byteLength + 1, ' '));
+        controller.enqueue(json);
+      },
+      cancel,
+    });
+    const response = new Response(stream, {
+      headers: { ...responseHeaders, 'Content-Length': String(json.byteLength) },
+    });
+    const send = vi.fn().mockResolvedValue(response);
+
+    expect(await sendShopifyBuyerOperation(config, addLine, send)).toEqual({ kind: 'invalid_response' });
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(stream.locked).toBe(false);
+    expect(send).toHaveBeenCalledOnce();
   });
 
   it('returns sanitized GraphQL error codes without accepting partial mutation data', async () => {

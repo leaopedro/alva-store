@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { expect, test, type APIResponse, type BrowserContext, type Page } from '@playwright/test';
-import { CART_COOKIE_NAME, CartViewSchema, type CartView } from '@alva/contracts';
+import { CART_COOKIE_NAME, CartViewSchema, CartViewV2Schema, type CartView } from '@alva/contracts';
 
 const origin = 'http://127.0.0.1:3100';
 const cartUrl = `${origin}/api/cart`;
@@ -228,6 +228,7 @@ test('T21 / E2E-08–11 and 14: canonical drawer, exact arithmetic, badge, reloa
   await expect(drawer(page).getByRole('heading', { name: 'Sua sacola (1)' })).toBeVisible();
   await expect(drawer(page).getByText('M', { exact: true })).toBeVisible();
   await expect(drawer(page).getByText(/219,90/).first()).toBeVisible();
+  await expect(drawer(page).getByRole('region', { name: 'Resumo da sacola' }).getByText(/Shopify|Cobrança na finalização/)).toHaveCount(0);
   await expect(drawer(page).getByRole('button', { name: 'Finalizar compra' })).toBeDisabled();
   const first = await read(page.context());
   expect(first.lines.map(line => [line.variantId, line.quantity, line.unitPrice.minor, line.lineTotal.minor]))
@@ -653,6 +654,44 @@ test('T22: missing and locked responses remain explicit and preserve prior visib
   await expect(drawer(page).getByText('Sua sacola não está mais disponível.')).toBeVisible();
   await expect(drawer(page).getByRole('heading', { name: 'Sua sacola (1)' })).toBeVisible();
   expect((await read(page.context())).units).toBe(1);
+});
+
+test('T31 synthetic cart: the bag shows cart discounts and only promises available line actions', async ({ page }) => {
+  await addSolar(page);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'G', exact: true }).click();
+  await addButton(page).click();
+  await expect(drawer(page).getByRole('heading', { name: 'Sua sacola (2)' })).toBeVisible();
+  await page.route('**/api/cart', async route => {
+    const response = await route.fetch();
+    const view = CartViewV2Schema.parse(await response.json());
+    const [updateOnly, removeOnly] = view.lines;
+    if (!updateOnly || !removeOnly) throw new Error('Expected two fixture lines');
+    updateOnly.valid = false;
+    updateOnly.canRemove = false;
+    removeOnly.valid = false;
+    removeOnly.canUpdateQuantity = false;
+    view.discountApplications = [100, 200].map(minor => ({
+      allocationMethod: 'ACROSS', targetSelection: 'ALL', targetType: 'LINE_ITEM',
+      totalAllocatedAmount: { currency: 'BRL', minor }, value: { kind: 'percentage', percentage: 10 },
+    }));
+    updateOnly.discountAllocations = [{
+      targetType: 'LINE_ITEM', amount: { currency: 'BRL', minor: 200 }, application: view.discountApplications[1]!,
+    }];
+    await route.fulfill({ response, json: view });
+  });
+  await page.goto('/sacola');
+  const lines = page.getByRole('list', { name: 'Itens da sacola' });
+  const updateOnly = lines.getByRole('listitem').filter({ has: page.getByText('M', { exact: true }) });
+  const removeOnly = lines.getByRole('listitem').filter({ has: page.getByText('G', { exact: true }) });
+  await expect(updateOnly.getByText('Esta opção está indisponível e não pode ser alterada agora.')).toBeVisible();
+  await expect(updateOnly.getByRole('button', { name: 'Diminuir Biquíni Solar' })).toBeDisabled();
+  await expect(removeOnly.getByText('Esta opção está indisponível. Você pode removê-la.')).toBeVisible();
+  await expect(removeOnly.getByRole('button', { name: 'Diminuir Biquíni Solar' })).toBeEnabled();
+  await expect(updateOnly.getByText(/Desconto neste item:.*2,00/)).toBeVisible();
+  const summary = page.getByRole('region', { name: 'Resumo da sacola' });
+  await expect(summary.getByText(/Desconto em itens:.*1,00/)).toBeVisible();
+  await expect(summary.getByText(/Desconto em itens:.*2,00/)).toBeVisible();
 });
 
 test('T22 / CA-PDP-07 fixture: unavailable option stays disabled and stale detail price needs review', async ({ page }) => {

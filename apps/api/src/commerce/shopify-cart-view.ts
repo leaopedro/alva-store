@@ -13,13 +13,29 @@ function lineReference(key: Uint8Array, cartId: string, lineId: string) {
   return `sl_${createHmac('sha256', key).update(`alva-cart-line-v2\0${cartId}\0${lineId}`).digest('base64url').slice(0, 40)}`;
 }
 
+function completeCartLines(cart: ShopifyCartSnapshot) {
+  if (cart.lines.pageInfo.hasNextPage) throw new ShopifyCartMappingError('incomplete_cart');
+  const lineIds = new Set<string>();
+  let units = 0;
+  const lines = cart.lines.nodes.map(line => {
+    if (line.__typename !== 'CartLine' || line.parentRelationship !== null || line.quantity < 1 ||
+        line.merchandise.requiresComponents || line.merchandise.product.requiresSellingPlan) {
+      throw new ShopifyCartMappingError('unsupported_line');
+    }
+    if (lineIds.has(line.id)) throw new ShopifyCartMappingError('invalid_reference');
+    lineIds.add(line.id);
+    units += line.quantity;
+    return line;
+  });
+  if (units !== cart.totalQuantity) throw new ShopifyCartMappingError('incomplete_cart');
+  return lines;
+}
+
 /** Private helper for resolving the shopper's opaque lineRef against a fresh Shopify cart. */
 export function resolveShopifyCartLine(cart: ShopifyCartSnapshot, key: Uint8Array, lineRef: string, action: 'update' | 'remove') {
-  if (cart.lines.pageInfo.hasNextPage) throw new ShopifyCartMappingError('incomplete_cart');
-  const matches = cart.lines.nodes.filter(line => line.__typename === 'CartLine' && lineReference(key, cart.id, line.id) === lineRef);
+  const matches = completeCartLines(cart).filter(line => lineReference(key, cart.id, line.id) === lineRef);
   if (matches.length !== 1) throw new ShopifyCartMappingError('invalid_reference');
   const line = matches[0]!;
-  if (line.__typename !== 'CartLine' || line.parentRelationship !== null) throw new ShopifyCartMappingError('unsupported_line');
   if (!(action === 'remove' ? line.instructions.canRemove : line.instructions.canUpdateQuantity)) {
     throw new ShopifyCartMappingError('permission_denied');
   }
@@ -57,15 +73,7 @@ export function mapShopifyCartToAlvaV2(input: {
   if (!state.context || state.revision < 1 || lineReferenceKey.byteLength < 32) {
     throw new ShopifyCartMappingError('invalid_metadata');
   }
-  if (cart.lines.pageInfo.hasNextPage) throw new ShopifyCartMappingError('incomplete_cart');
-  const providerLineIds = new Set<string>();
-  const lines = cart.lines.nodes.map(providerLine => {
-    if (providerLine.__typename !== 'CartLine' || providerLine.parentRelationship !== null ||
-        providerLine.merchandise.requiresComponents || providerLine.merchandise.product.requiresSellingPlan || providerLine.quantity < 1) {
-      throw new ShopifyCartMappingError('unsupported_line');
-    }
-    if (providerLineIds.has(providerLine.id)) throw new ShopifyCartMappingError('invalid_reference');
-    providerLineIds.add(providerLine.id);
+  const lines = completeCartLines(cart).map(providerLine => {
     const matches = products.flatMap(product => product.variants
       .filter(variant => variant.id === providerLine.merchandise.id)
       .map(variant => ({ product, variant })));
@@ -99,8 +107,6 @@ export function mapShopifyCartToAlvaV2(input: {
       valid: providerLine.merchandise.availableForSale && variant.availability === 'available',
     };
   });
-  const units = lines.reduce((total, line) => total + line.quantity, 0);
-  if (units !== cart.totalQuantity) throw new ShopifyCartMappingError('incomplete_cart');
   return CartViewV2Schema.parse({
     ...state,
     lines,
@@ -117,7 +123,7 @@ export function mapShopifyCartToAlvaV2(input: {
       balance: { currency: 'BRL' as const, minor: shopifyBrlMinor(card.balance) },
       presentmentAmountUsed: { currency: 'BRL' as const, minor: shopifyBrlMinor(card.presentmentAmountUsed) },
     })),
-    units,
+    units: cart.totalQuantity,
     ...(locked === undefined ? {} : { locked }),
   });
 }

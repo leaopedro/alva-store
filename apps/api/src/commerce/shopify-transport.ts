@@ -6,6 +6,8 @@ import {
 
 const SHOP_DOMAIN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.myshopify\.com$/i;
 const STOREFRONT_TIMEOUT_MS = 8000;
+// Provisional decoded response cap. Requalify with representative Shopify data before live integration.
+const STOREFRONT_RESPONSE_MAX_BYTES = 1024 * 1024;
 const storefrontOperations = new Set<object>([
   ...Object.values(SHOPIFY_CATALOG_OPERATIONS), ...Object.values(SHOPIFY_CART_OPERATIONS),
 ]);
@@ -13,6 +15,29 @@ const storefrontOperations = new Set<object>([
 type ShopifyTransportFailure =
   | { kind: 'invalid_config' | 'buyer_ip_unavailable' | 'invalid_request' | 'transport_error' | 'version_mismatch' }
   | { kind: 'http_error'; status: number };
+
+async function readShopifyJson(body: Response['body']): Promise<unknown> {
+  if (!body) throw new Error('Shopify response has no body');
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let text = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > STOREFRONT_RESPONSE_MAX_BYTES) {
+        void reader.cancel().catch(() => {});
+        throw new Error('Shopify response exceeds the byte limit');
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return JSON.parse(text + decoder.decode());
+}
 
 /** Buyer requests only. The caller must obtain buyerIp from authenticated, trusted ingress. */
 export async function sendShopifyBuyerOperation<Data>(
@@ -66,7 +91,7 @@ export async function sendShopifyBuyerOperation<Data>(
     return { kind: 'version_mismatch' };
   }
   try {
-    const json: unknown = await response.json();
+    const json = await readShopifyJson(response.body);
     return parseShopifyGraphql(operation.dataSchema, json);
   } catch {
     return { kind: 'invalid_response' };

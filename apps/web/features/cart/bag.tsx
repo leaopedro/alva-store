@@ -17,11 +17,13 @@ function BagLine({ view, line }: { view: CartViewV2; line: CartViewV2['lines'][n
   const { bag, cart } = useShopState();
   const optionId = useId();
   const locked = bagEditingBlocked(bag);
-  const unavailableMessage = line.canUpdateQuantity && line.canRemove
+  const canReduce = !locked && line.canUpdateQuantity && line.quantity > 1;
+  const canRemove = !locked && line.canRemove;
+  const unavailableMessage = canReduce && canRemove
     ? 'Esta opção está indisponível. Você pode reduzir a quantidade ou removê-la.'
-    : line.canUpdateQuantity
+    : canReduce
       ? 'Esta opção está indisponível. Você pode reduzir a quantidade.'
-      : line.canRemove
+      : canRemove
         ? 'Esta opção está indisponível. Você pode removê-la.'
         : 'Esta opção está indisponível e não pode ser alterada agora.';
   const changeQuantity = (quantity: number, trigger?: HTMLButtonElement) => {
@@ -42,12 +44,12 @@ function BagLine({ view, line }: { view: CartViewV2; line: CartViewV2['lines'][n
       <h2>{line.name}</h2>
       <p id={optionId}>{line.optionsLabel}</p>
       <p>{formatPrice(line.cost.amountPerQuantity.minor)} cada · subtotal {formatPrice(line.cost.subtotalAmount.minor)}</p>
-      {line.discountAllocations.map((allocation, index) => <p key={`${allocation.targetType}-${index}`} className={styles.notice}>Ajuste Shopify: −{formatPrice(allocation.amount.minor)}</p>)}
+      {line.discountAllocations.map((allocation, index) => <p key={`${allocation.targetType}-${index}`} className={styles.notice}>Desconto neste item: −{formatPrice(allocation.amount.minor)}</p>)}
       {!line.valid && <p className={styles.lineWarning}>{unavailableMessage}</p>}
       {!line.canUpdateQuantity && !line.canRemove && <p className={styles.lineWarning}>{line.editRestriction ?? 'Este item não pode ser alterado.'}</p>}
       {(line.canUpdateQuantity || line.canRemove) && <div className={styles.itemControls}>
         <div className={styles.quantity} role="group" aria-label={`Quantidade de ${line.name}`} aria-describedby={optionId}>
-          <button type="button" aria-label={`Diminuir ${line.name}`} disabled={locked || !line.canUpdateQuantity || (line.quantity === 1 && !line.canRemove)} onClick={event => changeQuantity(line.quantity - 1, event.currentTarget)}>−</button>
+          <button type="button" aria-label={`Diminuir ${line.name}`} disabled={line.quantity === 1 ? !canRemove : !canReduce} onClick={event => changeQuantity(line.quantity - 1, event.currentTarget)}>−</button>
           <output aria-label="Quantidade">{line.quantity}</output>
           <button type="button" aria-label={`Aumentar ${line.name}`} disabled={locked || !line.canUpdateQuantity || !line.valid || line.quantity >= 999} onClick={() => changeQuantity(line.quantity + 1)}>+</button>
         </div>
@@ -93,10 +95,11 @@ function BagSummary({ onClose }: { onClose?: () => void }) {
   const noticeId = useId();
   if (!bag.cart?.lines.length) return null;
   return <section className={styles.summary} aria-label="Resumo da sacola">
-    <p className={styles.subtotal}><span>Subtotal Shopify</span><strong>{formatPrice(bag.cart.cost.subtotalAmount.amount.minor)}{bag.cart.cost.subtotalAmount.estimated && <span className={styles.notice}> estimado</span>}</strong></p>
-    <p className={styles.subtotal}><span>Total Shopify</span><strong>{formatPrice(bag.cart.cost.totalAmount.amount.minor)}{bag.cart.cost.totalAmount.estimated && <span className={styles.notice}> estimado</span>}</strong></p>
-    <p className={styles.subtotal}><span>Cobrança na finalização</span><strong>{formatPrice(bag.cart.cost.checkoutChargeAmount.minor)}</strong></p>
-    {bag.cart.discountApplications.filter(application => application.targetType !== 'LINE_ITEM').map((application, index) => <p key={`${application.targetType}-${index}`} className={styles.notice}>Ajuste Shopify: −{formatPrice(application.totalAllocatedAmount.minor)}</p>)}
+    <p className={styles.subtotal}><span>Subtotal</span><strong>{formatPrice(bag.cart.cost.subtotalAmount.amount.minor)}{bag.cart.cost.subtotalAmount.estimated && <span className={styles.notice}> estimado</span>}</strong></p>
+    <p className={styles.subtotal}><span>Total da sacola</span><strong>{formatPrice(bag.cart.cost.totalAmount.amount.minor)}{bag.cart.cost.totalAmount.estimated && <span className={styles.notice}> estimado</span>}</strong></p>
+    {bag.cart.discountApplications.map((application, index) => <p key={`${application.targetType}-${index}`} className={styles.notice}>
+      {application.targetType === 'LINE_ITEM' ? 'Desconto em itens' : application.targetType === 'SHIPPING_LINE' ? 'Desconto no frete' : 'Desconto aplicado'}: −{formatPrice(application.totalAllocatedAmount.minor)}
+    </p>)}
     {bag.cart.appliedGiftCards.map((card, index) => <p key={`${card.lastCharacters}-${index}`} className={styles.notice}>
       Cartão-presente terminado em {card.lastCharacters}: débito de {formatPrice(card.amountUsed.minor)}, crédito aplicado de {formatPrice(card.presentmentAmountUsed.minor)}; saldo {formatPrice(card.balance.minor)}.
     </p>)}

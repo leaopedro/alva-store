@@ -103,6 +103,7 @@ const syntheticCart = {
   appliedGiftCards: [{ lastCharacters: '1234', amountUsed: { amount: '3.00', currencyCode: 'BRL' }, balance: { amount: '7.00', currencyCode: 'BRL' }, presentmentAmountUsed: { amount: '3.00', currencyCode: 'BRL' } }],
   lines: { nodes: [syntheticCartLine], pageInfo: syntheticPage },
 };
+const syntheticOtherLine = { ...syntheticCartLine, id: 'gid://shopify/CartLine/synthetic-02' };
 const syntheticAlvaProduct = {
   id: syntheticCatalogProduct.id, slug: 'synthetic-item', name: 'Synthetic item', category: 'beachwear' as const,
   description: 'Synthetic product.',
@@ -248,22 +249,53 @@ describe('Shopify Storefront wire contract (synthetic only)', () => {
     expect(() => resolveShopifyCartLine(cart, key, lineRef, 'update')).toThrowError(ShopifyCartMappingError);
   });
 
-  it('fails closed on incomplete carts and unmapped merchandise', () => {
-    const incomplete = SHOPIFY_CART_OPERATIONS.read.dataSchema.parse({ cart: {
-      ...syntheticCart, lines: { nodes: [syntheticCartLine], pageInfo: { hasNextPage: true, endCursor: 'synthetic-cursor' } },
-    } }).cart!;
+  it.each([
+    {
+      name: 'a page with more lines', code: 'incomplete_cart', totalQuantity: 2,
+      nodes: [syntheticCartLine], pageInfo: { hasNextPage: true, endCursor: 'synthetic-cursor' },
+    },
+    {
+      name: 'a terminal page missing units', code: 'incomplete_cart', totalQuantity: 4,
+      nodes: [syntheticCartLine], pageInfo: syntheticPage,
+    },
+    {
+      name: 'duplicated IDs on other lines', code: 'invalid_reference', totalQuantity: 6,
+      nodes: [syntheticCartLine, syntheticOtherLine, syntheticOtherLine], pageInfo: syntheticPage,
+    },
+    {
+      name: 'a target line requiring components', code: 'unsupported_line', totalQuantity: 2,
+      nodes: [{ ...syntheticCartLine, merchandise: { ...syntheticCartLine.merchandise, requiresComponents: true } }],
+      pageInfo: syntheticPage,
+    },
+    {
+      name: 'another line requiring a selling plan', code: 'unsupported_line', totalQuantity: 4,
+      nodes: [syntheticCartLine, {
+        ...syntheticOtherLine, merchandise: {
+          ...syntheticOtherLine.merchandise, product: { ...syntheticOtherLine.merchandise.product, requiresSellingPlan: true },
+        },
+      }],
+      pageInfo: syntheticPage,
+    },
+  ] as const)('rejects $name before projecting or resolving a cart', ({ code, totalQuantity, nodes, pageInfo }) => {
+    const lineReferenceKey = Buffer.alloc(32);
     const state = { context: '00000000-0000-4000-8000-000000000001', revision: 1, lastIntentId: null, requiresReview: true, reviewToken: 'synthetic-review' };
-    expect(() => mapShopifyCartToAlvaV2({ cart: incomplete, lineReferenceKey: Buffer.alloc(32), products: [syntheticAlvaProduct], state }))
-      .toThrowError(ShopifyCartMappingError);
+    const complete = SHOPIFY_CART_OPERATIONS.read.dataSchema.parse({ cart: syntheticCart }).cart!;
+    const input = { lineReferenceKey, products: [syntheticAlvaProduct], state };
+    const lineRef = mapShopifyCartToAlvaV2({ cart: complete, ...input }).lines[0]!.lineRef;
+    const cart = SHOPIFY_CART_OPERATIONS.read.dataSchema.parse({ cart: {
+      ...syntheticCart, totalQuantity, lines: { nodes, pageInfo },
+    } }).cart!;
+
+    const error = new ShopifyCartMappingError(code);
+    expect(() => mapShopifyCartToAlvaV2({ cart, ...input })).toThrowError(error);
+    expect(() => resolveShopifyCartLine(cart, lineReferenceKey, lineRef, 'remove')).toThrowError(error);
+  });
+
+  it('fails closed on unmapped merchandise', () => {
+    const state = { context: '00000000-0000-4000-8000-000000000001', revision: 1, lastIntentId: null, requiresReview: true, reviewToken: 'synthetic-review' };
     const cart = SHOPIFY_CART_OPERATIONS.read.dataSchema.parse({ cart: syntheticCart }).cart!;
     expect(() => mapShopifyCartToAlvaV2({ cart, lineReferenceKey: Buffer.alloc(32), products: [], state }))
-      .toThrowError(ShopifyCartMappingError);
-    const duplicateLine = SHOPIFY_CART_OPERATIONS.read.dataSchema.parse({ cart: {
-      ...syntheticCart, totalQuantity: 4,
-      lines: { nodes: [syntheticCartLine, syntheticCartLine], pageInfo: syntheticPage },
-    } }).cart!;
-    expect(() => mapShopifyCartToAlvaV2({ cart: duplicateLine, lineReferenceKey: Buffer.alloc(32), products: [syntheticAlvaProduct], state }))
-      .toThrowError(ShopifyCartMappingError);
+      .toThrowError(new ShopifyCartMappingError('unmapped_variant'));
   });
 
   it('converts exact BRL decimal strings to minor units without floating point rounding', () => {
