@@ -1,8 +1,8 @@
 # Plan Review Log
 
-Scope: [implementation plan](implementation-plan.md), read with [architecture](architecture.md), [planning context](planning-context.md), and the original functional specification. This is planning review only; no application or integration behavior is being certified.
+The [implementation plan](implementation-plan.md), [architecture](architecture.md), [planning context](planning-context.md), and original functional specification govern the reviews below. The first five iterations record the original planning reviews. Later entries identify the evidence and scope reviewed.
 
-The user explicitly requested adversarial reviewers for each part and that findings be addressed. Every review packet must cover frontend/navigation, commerce/checkout and privacy, ERP/shared stock operations, and delivery/cost/evidence from its assigned perspective. Initial lenses: technical architecture and QA/failure handling; follow-up lenses: security and DevOps/operations. Refresh affected lenses after material corrections. Open user/vendor decisions are not defects to resolve by guessing.
+The user requested adversarial reviewers for each part and resolution of supported findings. The original review covered frontend/navigation, commerce/checkout/privacy, ERP/shared stock and delivery/cost/evidence. D18 replaces ERP/shared stock coverage with online inventory and fulfillment. Current reviewer responsibilities are in the [orchestrator handoff](../HANDOFF-orchestrator-prompt.md).
 
 | Iteration | Date | Specialists Used | Changes Made | Critical | High | Medium | Low |
 | --------- | ---- | ---------------- | ------------ | -------- | ---- | ------ | --- |
@@ -27,7 +27,7 @@ The user explicitly requested adversarial reviewers for each part and that findi
 
 ## Open Review Items
 
-- O01-O03 choices are resolved by D10-D12: Vercel + Railway, hosted S09, ordinary variants/fixed sets. D07 now targets R$350/month. O04 provider confirmation and operating inputs O05-O11 remain explicit prerequisites, not completed integration evidence.
+- The planning reviews recorded D10–D12 and the R$350 D07 target. D18 assigns O05 to Pedro. The current plan tracks O04 and applicable O06–O11 inputs as prerequisites for their software tasks.
 - Iteration 3 closed actionable draft findings for the earlier single-host proposal. The new two-host D10 design materially changes transport, authentication, caching, costs, deployment compatibility and rollback protection. Iteration 4 reviewed all four parts, found one medium abuse-control gap and one low arithmetic defect, and the author applied both repairs. Iteration 5 independently closed both repairs and reconfirmed the earlier seven with NO_FINDINGS from both combined challengers. Current conditional draft review is complete; runtime/provider proof and owner prerequisites remain open.
 
 ## Coverage and residual limits
@@ -184,3 +184,27 @@ The first independent test review found that operation response schemas were not
 The synthetic increment adds exact HTTPS hostname validation in the API-side wire module. It accepts the default HTTPS port, preserves the original opaque URL, and leaves hosted redirect wiring for integrated T31/T32. Independent read-only reviews identified missing positive coverage for portless checkout URLs and matching port-bearing configurations, equal synthetic cart amounts that could hide crossed fields, and malformed configured hostnames that could pass if the URL repeated the same value. The final implementation validates configured DNS hostname syntax and covers the matching malformed cases. The cart read and mutation assertions now use distinct canonical amounts and preserve the full synthetic cart ID and separate line permissions.
 
 A fresh read-only code review of all four changed paths on clean `3a2d83b03ce49c7479ab3c154be524f85e4cb0a4` found no remaining issues in the synthetic increment. The reviewer observed the same clean identity before and after and inspected the focused and full fixture check transcripts without rerunning them. The instructions constrained reviewer writes, with inherited host permissions. The separate acceptance attempt is recorded in [execution state](execution-state.md#phase-3-synthetic-contract-follow-up-2026-12-15).
+
+## Online commerce scope review (2026-12-16)
+
+A fresh independent read-only review checked D18 across the architecture, handoff, plan, provider qualification, and execution record. It found stale ERP/POS references, an ambiguity between T32 qualification and O09 acceptance, and missing Appmax payment mode in the release manifest. The recheck found no remaining issues after these were corrected. All 24 task IDs and the 56 CA and 30 E2E source identities remain mapped. This review covers the documentation change. Live Phase 3 and 4 acceptance remains pending.
+
+## Shopify transport contract draft review (2026-12-17)
+
+Fresh independent read-only review of untracked `apps/api/src/commerce/shopify-transport.ts` and `apps/api/test/shopify-transport.test.ts` at `fecbed6c36a1c715a062709628fb9ce7fc6eb640` found no transport-level defect requiring repair, and identified these bounded gaps:
+
+| Finding | Disposition |
+| --- | --- |
+| The helper accepts a syntactically valid buyer IP and relies on its caller to source it from authenticated trusted ingress. | Confirmed integration prerequisite. There is no runtime consumer yet. The future route must derive the IP only from direct Vercel-supplied trusted metadata, carry it over the authenticated facade boundary, and fail closed when missing. T31 remains partial until that path is implemented and evidenced. |
+| The injected sender contract tests do not prove real Fetch redirect behavior or that a token is withheld after a redirect. | The helper explicitly passes `redirect: 'error'`; the tests assert that policy and reject an injected already-redirected response. This remains synthetic policy evidence. Verify redirect behavior when wiring the native Fetch sender, without treating this helper test as deployed transport evidence. |
+| No Shopify transport consumer is integrated into API routes or provider configuration. | Confirmed scope boundary, not accepted as complete T31. Runtime wiring, server-only token loading, cart projection, trusted ingress, and checkout handoff remain separate work behind T30 evidence and interface review. |
+
+The reviewer read the relevant Phase 3 authorities and integration assumptions, made no changes, and ran no checks. Root ran the documented toolchain controls after the draft: Node 24.23.0, pnpm 11.28.7; focused wire/transport Vitest 40/40; `pnpm verify` passed lint, workspace type checks, all 82 Vitest tests, boundary check, production builds, and Playwright 40 passed with two documented conditional skips. These results are bound only to the local uncommitted draft plus existing fixture tree. No transport was exercised by application routes, no provider was contacted, and no independent Phase 3 acceptance was performed.
+
+## Shopify cart v2 contract review (2026-12-17)
+
+A fresh independent review of the v2 contract and its API/facade/client integration initially found one P2 copy defect: unavailable-line guidance promised both reducing and removing even when the contract could grant only one or neither action. Root made the copy conditional on the v2 permission flags and reran `pnpm verify`. A fresh independent read-only re-review returned **NO_FINDINGS** on the repaired tree. The review covered explicit v1/v2 negotiation, version-bound receipts including `lastIntentId`, provider cost fields and estimate flags, separate quantity/remove permission representation, schema-before-cookie-forwarding behavior, UI state and the standalone unintegrated transport. The reviewer made no edits and ran no checks. This is code review only; actual Shopify mapping, buyer-IP trust, native redirect behavior and live cart write/removal reconciliation remain unverified. The separately bounded synthetic acceptance result is in [execution state](execution-state.md#shopify-cart-v2-synthetic-contract-2026-12-17).
+
+## Shopify cart projection review (2026-12-17)
+
+Independent review of the pure Shopify cart-to-v2 mapper initially found that non-empty discount and gift-card adjustments were not represented in the ALVA cart, and that duplicate Shopify line IDs could be accepted. The implementation added canonical discount and masked gift-card fields/display (without requesting or exposing gift-card IDs or full codes) and rejects duplicate provider line IDs. Fresh targeted read-only re-review of the repairs found **NO_FINDINGS** in discount/gift-card projection, privacy and duplicate-ID handling. A separate fresh evidence assessment returned **PASS for bounded synthetic projection claims only**, including complete-cart requirements, exact BRL and estimate handling, approved-catalog matching, discount/masked gift-card representation, permissions, fresh-cart reference resolution and private identity handling. The mapper's context/revision/intent/review metadata remains caller-supplied; this is a known integration prerequisite, not a live state-provenance proof. No account or provider was accessed and no runtime route consumes this mapper. This does not establish integrated T31, provider parity, T32/T33 or Phase 3 acceptance.

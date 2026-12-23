@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { CART_COOKIE_NAME, ContextSchema, type CartView } from '@alva/contracts';
+import { CART_COOKIE_NAME, ContextSchema, type CartView, type CartViewV2 } from '@alva/contracts';
 import { EncryptJWT, jwtDecrypt } from 'jose';
 import { z } from 'zod';
 import type { ApiConfig } from '../config.js';
@@ -11,7 +11,8 @@ const header = { typ: 'alva-cart+jwt', alg: 'dir', enc: 'A256GCM' } as const;
 const claims = z.object({ sub: z.uuid(), context: ContextSchema, exp: z.number().int().positive() });
 
 export type CartIdentity = { id: string; context: string; expiresAt: number };
-type Snapshot = Pick<CartView, 'revision' | 'lines' | 'subtotal' | 'units' | 'requiresReview'>;
+type Snapshot = Pick<CartView, 'revision' | 'lines' | 'subtotal' | 'units' | 'requiresReview'>
+  | Pick<CartViewV2, 'revision' | 'lastIntentId' | 'lines' | 'cost' | 'units' | 'requiresReview'>;
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
 function cookieValue(rawCookies?: string) {
@@ -27,9 +28,12 @@ export function cartIdentity(config: ApiConfig) {
   const cookieKey = Buffer.from(config.ALVA_CART_COOKIE_KEY, 'hex');
   const reviewKey = Buffer.from(config.ALVA_CART_REVIEW_KEY, 'hex');
 
-  function signature(identity: CartIdentity, view: Snapshot, expiry: number) {
+  function signature(identity: CartIdentity, view: Snapshot, expiry: number, cartVersion: 'v1' | 'v2' = 'v1') {
+    const payload = cartVersion === 'v1'
+      ? [version, scope, expiry, identity.id, identity.context, view]
+      : [`${version}-v2`, scope, expiry, identity.id, identity.context, view];
     return createHmac('sha256', reviewKey)
-      .update(JSON.stringify([version, scope, expiry, identity.id, identity.context, view]))
+      .update(JSON.stringify(payload))
       .digest();
   }
 
@@ -62,17 +66,17 @@ export function cartIdentity(config: ApiConfig) {
         return 'invalid';
       }
     },
-    review(identity: CartIdentity, view: Snapshot) {
+    review(identity: CartIdentity, view: Snapshot, cartVersion: 'v1' | 'v2' = 'v1') {
       const expiry = Math.min(identity.expiresAt, nowSeconds() + reviewLifetime);
-      return `${expiry}.${signature(identity, view, expiry).toString('base64url')}`;
+      return `${expiry}.${signature(identity, view, expiry, cartVersion).toString('base64url')}`;
     },
-    matchesReview(token: string, identity: CartIdentity, view: Snapshot) {
+    matchesReview(token: string, identity: CartIdentity, view: Snapshot, cartVersion: 'v1' | 'v2' = 'v1') {
       if (!/^\d{1,12}\.[\w-]{43}$/.test(token)) return false;
       const [expiryText, mac] = token.split('.') as [string, string];
       const expiry = Number(expiryText);
       if (expiry <= nowSeconds() || expiry > identity.expiresAt) return false;
       const received = Buffer.from(mac, 'base64url');
-      return received.toString('base64url') === mac && timingSafeEqual(received, signature(identity, view, expiry));
+      return received.toString('base64url') === mac && timingSafeEqual(received, signature(identity, view, expiry, cartVersion));
     },
   };
 }

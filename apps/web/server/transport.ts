@@ -38,10 +38,11 @@ function isCartSetCookie(value: string, action: CartCookieAction) {
   const maxAge = [...flags].filter(flag => agePattern.test(flag));
   return maxAge.length === 1 && flags.size === 5;
 }
-export async function callApi(config: WebConfig, input: { path: string; method: 'GET' | 'POST' | 'PUT'; readScope: boolean; body?: unknown; schema?: z.ZodType; cartCookie?: string; cartCookieAction?: CartCookieAction }) {
+export async function callApi(config: WebConfig, input: { path: string; method: 'GET' | 'POST' | 'PUT'; readScope: boolean; body?: unknown; schema?: z.ZodType; cartCookie?: string; cartCookieAction?: CartCookieAction; cartVersion?: 'v1' | 'v2' }) {
   // Paths originate only from explicit route mappings, never arbitrary browser URLs.
   const headers = new Headers({ authorization: `Bearer ${input.readScope ? config.ALVA_SERVICE_READ_TOKEN : config.ALVA_SERVICE_OPERATIONS_TOKEN}`, accept: 'application/json', 'x-alva-contract-version': 'v1' });
   if (input.cartCookie !== undefined) headers.set('cookie', input.cartCookie);
+  if (input.cartVersion) headers.set('x-alva-cart-contract', input.cartVersion);
   if (input.body !== undefined) { headers.set('content-type', 'application/json'); headers.set('x-alva-origin', config.ALVA_PUBLIC_ORIGIN); headers.set('x-alva-fetch-site', 'same-origin'); }
   try {
     const response = await fetch(new URL(input.path, config.ALVA_API_URL), { method: input.method, headers, body: input.body === undefined ? undefined : JSON.stringify(input.body), redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(12000) });

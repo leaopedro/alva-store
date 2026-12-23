@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
-import type { CartView } from '@alva/contracts';
+import type { CartViewV2 } from '@alva/contracts';
 import { storefrontBrand } from '../../config/storefront-brand';
 import { Icon, Sun } from '../../ui/brand';
 import controls from '../../ui/controls.module.css';
@@ -13,10 +13,17 @@ import { CatalogMedia } from '../catalog/product-media';
 import { BagFeedback, bagEditingBlocked } from './bag-feedback';
 import styles from './bag.module.css';
 
-function BagLine({ view, line }: { view: CartView; line: CartView['lines'][number] }) {
+function BagLine({ view, line }: { view: CartViewV2; line: CartViewV2['lines'][number] }) {
   const { bag, cart } = useShopState();
   const optionId = useId();
-  const locked = !line.editable || bagEditingBlocked(bag);
+  const locked = bagEditingBlocked(bag);
+  const unavailableMessage = line.canUpdateQuantity && line.canRemove
+    ? 'Esta opção está indisponível. Você pode reduzir a quantidade ou removê-la.'
+    : line.canUpdateQuantity
+      ? 'Esta opção está indisponível. Você pode reduzir a quantidade.'
+      : line.canRemove
+        ? 'Esta opção está indisponível. Você pode removê-la.'
+        : 'Esta opção está indisponível e não pode ser alterada agora.';
   const changeQuantity = (quantity: number, trigger?: HTMLButtonElement) => {
     const items = trigger?.closest<HTMLElement>(`.${styles.items}`);
     void cart.setQuantity(view, line.lineRef, quantity).then(confirmed => {
@@ -34,19 +41,20 @@ function BagLine({ view, line }: { view: CartView; line: CartView['lines'][numbe
     <div className={styles.item}>
       <h2>{line.name}</h2>
       <p id={optionId}>{line.optionsLabel}</p>
-      <p>{formatPrice(line.unitPrice.minor)} cada</p>
-      {!line.valid && <p className={styles.lineWarning}>Esta opção está indisponível. Você pode reduzir a quantidade ou removê-la.</p>}
-      {!line.editable && <p className={styles.lineWarning}>{line.editRestriction ?? 'Este item não pode ser alterado.'}</p>}
-      {line.editable && <div className={styles.itemControls}>
+      <p>{formatPrice(line.cost.amountPerQuantity.minor)} cada · subtotal {formatPrice(line.cost.subtotalAmount.minor)}</p>
+      {line.discountAllocations.map((allocation, index) => <p key={`${allocation.targetType}-${index}`} className={styles.notice}>Ajuste Shopify: −{formatPrice(allocation.amount.minor)}</p>)}
+      {!line.valid && <p className={styles.lineWarning}>{unavailableMessage}</p>}
+      {!line.canUpdateQuantity && !line.canRemove && <p className={styles.lineWarning}>{line.editRestriction ?? 'Este item não pode ser alterado.'}</p>}
+      {(line.canUpdateQuantity || line.canRemove) && <div className={styles.itemControls}>
         <div className={styles.quantity} role="group" aria-label={`Quantidade de ${line.name}`} aria-describedby={optionId}>
-          <button type="button" aria-label={`Diminuir ${line.name}`} disabled={locked} onClick={event => changeQuantity(line.quantity - 1, event.currentTarget)}>−</button>
+          <button type="button" aria-label={`Diminuir ${line.name}`} disabled={locked || !line.canUpdateQuantity || (line.quantity === 1 && !line.canRemove)} onClick={event => changeQuantity(line.quantity - 1, event.currentTarget)}>−</button>
           <output aria-label="Quantidade">{line.quantity}</output>
-          <button type="button" aria-label={`Aumentar ${line.name}`} disabled={locked || !line.valid || line.quantity >= 999} onClick={() => changeQuantity(line.quantity + 1)}>+</button>
+          <button type="button" aria-label={`Aumentar ${line.name}`} disabled={locked || !line.canUpdateQuantity || !line.valid || line.quantity >= 999} onClick={() => changeQuantity(line.quantity + 1)}>+</button>
         </div>
-        <button type="button" className={styles.remove} disabled={locked} onClick={event => changeQuantity(0, event.currentTarget)}>Remover</button>
+        {line.canRemove && <button type="button" className={styles.remove} disabled={locked} onClick={event => changeQuantity(0, event.currentTarget)}>Remover</button>}
       </div>}
     </div>
-    <strong className={styles.lineTotal}>{formatPrice(line.lineTotal.minor)}</strong>
+    <strong className={styles.lineTotal}>{formatPrice(line.cost.totalAmount.minor)}</strong>
   </li>;
 }
 
@@ -66,6 +74,7 @@ function BagItems({ onClose, added = false }: { onClose?: () => void; added?: bo
     <p role="status" className={message ? styles.notice : 'sr-only'}>{message}</p>
     <BagFeedback/>
     {view?.requiresReview && <p role="status" className={styles.notice}>Revise os itens e valores da sacola antes de continuar.</p>}
+    {view?.discountCodes.map(({ code, applicable }) => <p key={code} className={styles.notice}>Código {code}: {applicable ? 'aplicável' : 'não aplicável'}.</p>)}
     {view?.lines.length ? <ul className={styles.lines} aria-label="Itens da sacola" aria-busy={bag.working}>
       {view.lines.map(line => <BagLine key={line.lineRef} line={line} view={view}/>)}
     </ul> : view && !bag.issue && !bag.working && <section className={styles.empty}>
@@ -84,7 +93,13 @@ function BagSummary({ onClose }: { onClose?: () => void }) {
   const noticeId = useId();
   if (!bag.cart?.lines.length) return null;
   return <section className={styles.summary} aria-label="Resumo da sacola">
-    <p className={styles.subtotal}><span>Subtotal</span><strong>{formatPrice(bag.cart.subtotal.minor)}</strong></p>
+    <p className={styles.subtotal}><span>Subtotal Shopify</span><strong>{formatPrice(bag.cart.cost.subtotalAmount.amount.minor)}{bag.cart.cost.subtotalAmount.estimated && <span className={styles.notice}> estimado</span>}</strong></p>
+    <p className={styles.subtotal}><span>Total Shopify</span><strong>{formatPrice(bag.cart.cost.totalAmount.amount.minor)}{bag.cart.cost.totalAmount.estimated && <span className={styles.notice}> estimado</span>}</strong></p>
+    <p className={styles.subtotal}><span>Cobrança na finalização</span><strong>{formatPrice(bag.cart.cost.checkoutChargeAmount.minor)}</strong></p>
+    {bag.cart.discountApplications.filter(application => application.targetType !== 'LINE_ITEM').map((application, index) => <p key={`${application.targetType}-${index}`} className={styles.notice}>Ajuste Shopify: −{formatPrice(application.totalAllocatedAmount.minor)}</p>)}
+    {bag.cart.appliedGiftCards.map((card, index) => <p key={`${card.lastCharacters}-${index}`} className={styles.notice}>
+      Cartão-presente terminado em {card.lastCharacters}: débito de {formatPrice(card.amountUsed.minor)}, crédito aplicado de {formatPrice(card.presentmentAmountUsed.minor)}; saldo {formatPrice(card.balance.minor)}.
+    </p>)}
     <p className={styles.notice}>Frete calculado na finalização.</p>
     <button type="button" className={`${controls.button} ${controls.primary} ${styles.checkout}`} disabled aria-describedby={noticeId}>Finalizar compra</button>
     <p className={styles.notice} id={noticeId}>A finalização está indisponível na demonstração.</p>

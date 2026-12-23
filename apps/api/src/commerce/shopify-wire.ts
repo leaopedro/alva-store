@@ -252,7 +252,7 @@ const CartLine = z.discriminatedUnion('__typename', [
   // Grouped merchandise is outside ALVA's ordinary fixed-set model.
   BaseCartLine.extend({ __typename: z.literal('ComponentizableCartLine') }),
 ]);
-const CartSnapshot = z.object({
+export const ShopifyCartSnapshotSchema = z.object({
   id: CartCapability,
   totalQuantity: z.number().int().nonnegative(),
   cost: z.object({
@@ -264,12 +264,16 @@ const CartSnapshot = z.object({
   }),
   discountApplications: z.array(DiscountApplication),
   discountCodes: z.array(z.object({ code: z.string(), applicable: z.boolean() })),
-  appliedGiftCards: z.array(z.object({ presentmentAmountUsed: ShopifyMoneyV2Schema })),
+  appliedGiftCards: z.array(z.object({
+    lastCharacters: z.string().max(16), amountUsed: ShopifyMoneyV2Schema, balance: ShopifyMoneyV2Schema,
+    presentmentAmountUsed: ShopifyMoneyV2Schema,
+  })),
   lines: connection(CartLine),
 });
+export type ShopifyCartSnapshot = z.infer<typeof ShopifyCartSnapshotSchema>;
 // Preserve Shopify's costs and permissions without imposing ALVA CartView's arithmetic or edit flag.
 const CartMutationPayload = z.object({
-  cart: CartSnapshot.nullable(),
+  cart: ShopifyCartSnapshotSchema.nullable(),
   userErrors: z.array(z.object({ code: z.string().nullable(), field: z.array(z.string()).nullable(), message: z.string() })),
   warnings: z.array(z.object({ code: z.string(), message: z.string(), target: OpaqueId })),
 }).nullable();
@@ -300,7 +304,12 @@ const cartFragments = `
     }
     discountApplications { ...AlvaCartDiscountApplication }
     discountCodes { code applicable }
-    appliedGiftCards { presentmentAmountUsed { ${moneyFields} } }
+      appliedGiftCards {
+        lastCharacters
+        amountUsed { ${moneyFields} }
+        balance { ${moneyFields} }
+        presentmentAmountUsed { ${moneyFields} }
+      }
   }
 
   fragment AlvaCartLineValues on BaseCartLine {
@@ -363,7 +372,7 @@ export const SHOPIFY_CART_OPERATIONS = {
       }
       ${cartFragments}
     `,
-    dataSchema: z.object({ cart: CartSnapshot.nullable() }),
+    dataSchema: z.object({ cart: ShopifyCartSnapshotSchema.nullable() }),
   },
   create: {
     document: `

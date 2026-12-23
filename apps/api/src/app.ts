@@ -1,6 +1,6 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 import Fastify, { type FastifyReply } from 'fastify';
-import { AddCartLineSchema, CartViewSchema, CatalogQuerySchema, CatalogResponseSchema, CheckoutRequestSchema, CONTRACT_VERSION, CreateCartSchema, LineRefSchema, NewsletterRequestSchema, ProductSchema, RecoverFixtureCartSchema, SetCartQuantitySchema, SlugSchema, type ApiError } from '@alva/contracts';
+import { AddCartLineSchema, CartViewSchema, CartViewV2Schema, CatalogQuerySchema, CatalogResponseSchema, CheckoutRequestSchema, CONTRACT_VERSION, CreateCartSchema, LineRefSchema, NewsletterRequestSchema, ProductSchema, RecoverFixtureCartSchema, SetCartQuantitySchema, SlugSchema, type ApiError } from '@alva/contracts';
 import type { ApiConfig } from './config.js';
 import type { CommerceAdapter } from './commerce/adapter.js';
 import { CommerceRateLimitedError, unavailableAdapter } from './commerce/adapter.js';
@@ -12,6 +12,12 @@ function matches(actual: string | undefined, expected: string) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 const message = 'Não foi possível carregar agora.';
+type CartVersion = 'v1' | 'v2';
+function requestedCartVersion(value: string | string[] | undefined): CartVersion | null {
+  if (value === undefined) return 'v1';
+  if (value === 'v1' || value === 'v2') return value;
+  return null;
+}
 function errorResponse(reply: FastifyReply, status: number, code: ApiError['error']['code'], errorMessage = message) {
   return reply.header('Cache-Control', 'private, no-store').code(status).send({ error: { code, message: errorMessage, reference: randomUUID() } });
 }
@@ -51,35 +57,45 @@ export function buildApp(config: ApiConfig, adapter: CommerceAdapter = unavailab
       return ProductSchema.parse(product);
     });
     const disabled = async () => { throw new Error('Operation not implemented.'); };
-    internal.get('/cart', async (request) => {
+    internal.get('/cart', async (request, reply) => {
+      const cartVersion = requestedCartVersion(request.headers['x-alva-cart-contract']);
+      if (!cartVersion) return errorResponse(reply, 400, 'invalid_request');
       if (!carts) return disabled();
-      return CartViewSchema.parse(await carts.read(request.headers.cookie));
+      return (cartVersion === 'v1' ? CartViewSchema : CartViewV2Schema).parse(await carts.read(request.headers.cookie, cartVersion));
     });
     internal.post('/cart', async (request, reply) => {
+      const cartVersion = requestedCartVersion(request.headers['x-alva-cart-contract']);
+      if (!cartVersion) return errorResponse(reply, 400, 'invalid_request');
       const target = CreateCartSchema.safeParse(request.body);
       if (!target.success) return errorResponse(reply, 400, 'invalid_request');
       if (!carts) return disabled();
-      const { result, setCookie } = await carts.create(request.headers.cookie, target.data);
+      const { result, setCookie } = await carts.create(request.headers.cookie, target.data, cartVersion);
       return reply.header('Set-Cookie', setCookie).send(result);
     });
     internal.post('/cart/lines', async (request, reply) => {
+      const cartVersion = requestedCartVersion(request.headers['x-alva-cart-contract']);
+      if (!cartVersion) return errorResponse(reply, 400, 'invalid_request');
       const target = AddCartLineSchema.safeParse(request.body);
       if (!target.success) return errorResponse(reply, 400, 'invalid_request');
       if (!carts) return disabled();
-      return carts.add(request.headers.cookie, target.data);
+      return (cartVersion === 'v1' ? CartViewSchema : CartViewV2Schema).parse(await carts.add(request.headers.cookie, target.data, cartVersion));
     });
     internal.post('/cart/recovery', async (request, reply) => {
+      const cartVersion = requestedCartVersion(request.headers['x-alva-cart-contract']);
+      if (!cartVersion) return errorResponse(reply, 400, 'invalid_request');
       if (!RecoverFixtureCartSchema.safeParse(request.body).success) return errorResponse(reply, 400, 'invalid_request');
       if (!carts) return disabled();
-      const { result, setCookie } = await carts.discardStaleSession(request.headers.cookie);
+      const { result, setCookie } = await carts.discardStaleSession(request.headers.cookie, cartVersion);
       return reply.header('Set-Cookie', setCookie).send(result);
     });
     internal.put<{ Params: { lineRef: string } }>('/cart/lines/:lineRef', async (request, reply) => {
+      const cartVersion = requestedCartVersion(request.headers['x-alva-cart-contract']);
+      if (!cartVersion) return errorResponse(reply, 400, 'invalid_request');
       const line = LineRefSchema.safeParse(request.params.lineRef);
       const target = SetCartQuantitySchema.safeParse(request.body);
       if (!line.success || !target.success) return errorResponse(reply, 400, 'invalid_request');
       if (!carts) return disabled();
-      return carts.setQuantity(request.headers.cookie, line.data, target.data);
+      return (cartVersion === 'v1' ? CartViewSchema : CartViewV2Schema).parse(await carts.setQuantity(request.headers.cookie, line.data, target.data, cartVersion));
     });
     internal.get('/checkout/continuation', disabled);
     const operations = [

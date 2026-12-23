@@ -8,6 +8,7 @@ import {
   shopifyBrlMinor,
   validateShopifyCheckoutUrl,
 } from '../src/commerce/shopify-wire.js';
+import { mapShopifyCartToAlvaV2, resolveShopifyCartLine, ShopifyCartMappingError } from '../src/commerce/shopify-cart-view.js';
 
 const syntheticMoney = { amount: '19.95', currencyCode: 'BRL' };
 const syntheticPage = { hasNextPage: false, endCursor: null };
@@ -99,8 +100,16 @@ const syntheticCart = {
   },
   discountApplications: [syntheticMoneyDiscount, syntheticPercentageDiscount],
   discountCodes: [{ code: 'SYNTHETIC-CODE', applicable: true }],
-  appliedGiftCards: [{ presentmentAmountUsed: { amount: '3.00', currencyCode: 'BRL' } }],
+  appliedGiftCards: [{ lastCharacters: '1234', amountUsed: { amount: '3.00', currencyCode: 'BRL' }, balance: { amount: '7.00', currencyCode: 'BRL' }, presentmentAmountUsed: { amount: '3.00', currencyCode: 'BRL' } }],
   lines: { nodes: [syntheticCartLine], pageInfo: syntheticPage },
+};
+const syntheticAlvaProduct = {
+  id: syntheticCatalogProduct.id, slug: 'synthetic-item', name: 'Synthetic item', category: 'beachwear' as const,
+  description: 'Synthetic product.',
+  images: [{ url: syntheticImage.url, alt: syntheticImage.altText!, width: syntheticImage.width!, height: syntheticImage.height! }],
+  variants: [{ id: syntheticVariant.id, sku: syntheticVariant.sku!, options: syntheticVariant.selectedOptions,
+    price: { currency: 'BRL' as const, minor: 1995 }, availability: 'available' as const }],
+  decorativeSwatches: [], tags: [], characteristics: [],
 };
 
 describe('Shopify Storefront wire contract (synthetic only)', () => {
@@ -195,13 +204,66 @@ describe('Shopify Storefront wire contract (synthetic only)', () => {
       cart: { ...syntheticCart, lines: { nodes: [syntheticCartLine], pageInfo: { hasNextPage: true, endCursor: null } } },
     } })).toEqual({ kind: 'invalid_response' });
     expect(parseShopifyGraphql(SHOPIFY_CART_OPERATIONS.read.dataSchema, { data: {
-      cart: { ...syntheticCart, appliedGiftCards: [{ presentmentAmountUsed: { amount: '3.00', currencyCode: 'US' } }] },
+      cart: { ...syntheticCart, appliedGiftCards: [{ ...syntheticCart.appliedGiftCards[0], presentmentAmountUsed: { amount: '3.00', currencyCode: 'US' } }] },
     } })).toEqual({ kind: 'invalid_response' });
     expect(parseShopifyGraphql(SHOPIFY_CART_OPERATIONS.read.dataSchema, { data: {
       cart: { ...syntheticCart, discountApplications: [{ ...syntheticPercentageDiscount,
         value: { __typename: 'PricingPercentageValue', percentage: 'five' },
       }] },
     } })).toEqual({ kind: 'invalid_response' });
+  });
+
+  it('maps a complete provider cart to v2 without exposing cart or line capabilities', () => {
+    const cart = SHOPIFY_CART_OPERATIONS.read.dataSchema.parse({ cart: syntheticCart }).cart!;
+    const key = Buffer.alloc(32, 7);
+    const view = mapShopifyCartToAlvaV2({
+      cart, lineReferenceKey: key, products: [syntheticAlvaProduct],
+      state: { context: '00000000-0000-4000-8000-000000000001', revision: 4, lastIntentId: '00000000-0000-4000-8000-000000000002', requiresReview: true, reviewToken: 'synthetic-review' },
+    });
+    expect(view).toMatchObject({
+      requiresReview: true, units: 2,
+      cost: {
+        checkoutChargeAmount: { currency: 'BRL', minor: 3390 },
+        subtotalAmount: { amount: { minor: 3990 }, estimated: false },
+        totalAmount: { amount: { minor: 3690 }, estimated: false },
+      },
+      discountApplications: [
+        { targetType: 'LINE_ITEM', totalAllocatedAmount: { currency: 'BRL', minor: 200 }, value: { kind: 'amount', amount: { currency: 'BRL', minor: 200 } } },
+        { targetType: 'LINE_ITEM', totalAllocatedAmount: { currency: 'BRL', minor: 100 }, value: { kind: 'percentage', percentage: 5 } },
+      ],
+      discountCodes: [{ code: 'SYNTHETIC-CODE', applicable: true }],
+      appliedGiftCards: [{ lastCharacters: '1234', amountUsed: { currency: 'BRL', minor: 300 }, balance: { currency: 'BRL', minor: 700 }, presentmentAmountUsed: { currency: 'BRL', minor: 300 } }],
+      lines: [{
+        canUpdateQuantity: false, canRemove: true, quantity: 2, valid: true,
+        cost: { amountPerQuantity: { minor: 1995 }, subtotalAmount: { minor: 3990 }, totalAmount: { minor: 3790 } },
+        discountAllocations: [{ amount: { currency: 'BRL', minor: 200 }, targetType: 'LINE_ITEM' }],
+      }],
+    });
+    const lineRef = view.lines[0]!.lineRef;
+    expect(lineRef).not.toContain(syntheticCart.lines.nodes[0]!.id);
+    expect(JSON.stringify(view)).not.toContain(syntheticCart.id);
+    expect(JSON.stringify(view)).not.toContain(syntheticCart.lines.nodes[0]!.id);
+    expect(JSON.stringify(view)).not.toContain('synthetic-key');
+    expect(resolveShopifyCartLine(cart, key, lineRef, 'remove')).toEqual({ lineId: syntheticCartLine.id, viewKey: null });
+    expect(() => resolveShopifyCartLine(cart, key, lineRef, 'update')).toThrowError(ShopifyCartMappingError);
+  });
+
+  it('fails closed on incomplete carts and unmapped merchandise', () => {
+    const incomplete = SHOPIFY_CART_OPERATIONS.read.dataSchema.parse({ cart: {
+      ...syntheticCart, lines: { nodes: [syntheticCartLine], pageInfo: { hasNextPage: true, endCursor: 'synthetic-cursor' } },
+    } }).cart!;
+    const state = { context: '00000000-0000-4000-8000-000000000001', revision: 1, lastIntentId: null, requiresReview: true, reviewToken: 'synthetic-review' };
+    expect(() => mapShopifyCartToAlvaV2({ cart: incomplete, lineReferenceKey: Buffer.alloc(32), products: [syntheticAlvaProduct], state }))
+      .toThrowError(ShopifyCartMappingError);
+    const cart = SHOPIFY_CART_OPERATIONS.read.dataSchema.parse({ cart: syntheticCart }).cart!;
+    expect(() => mapShopifyCartToAlvaV2({ cart, lineReferenceKey: Buffer.alloc(32), products: [], state }))
+      .toThrowError(ShopifyCartMappingError);
+    const duplicateLine = SHOPIFY_CART_OPERATIONS.read.dataSchema.parse({ cart: {
+      ...syntheticCart, totalQuantity: 4,
+      lines: { nodes: [syntheticCartLine, syntheticCartLine], pageInfo: syntheticPage },
+    } }).cart!;
+    expect(() => mapShopifyCartToAlvaV2({ cart: duplicateLine, lineReferenceKey: Buffer.alloc(32), products: [syntheticAlvaProduct], state }))
+      .toThrowError(ShopifyCartMappingError);
   });
 
   it('converts exact BRL decimal strings to minor units without floating point rounding', () => {

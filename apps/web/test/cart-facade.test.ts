@@ -25,6 +25,15 @@ const created = {
     name: 'Biquíni Solar', optionsLabel: 'M', quantity: 1, unitPrice: price, lineTotal: price, valid: true,
   }],
 };
+const createdV2 = {
+  context, revision: 1, lastIntentId: null,
+  lines: [{ lineRef: 'fixture-line', canUpdateQuantity: true, canRemove: true, variantId: 'fixture', productId: 'fixture-product',
+    name: 'Biquíni Solar', optionsLabel: 'M', quantity: 1,
+    cost: { amountPerQuantity: price, subtotalAmount: price, totalAmount: price }, discountAllocations: [], valid: true }],
+  cost: { checkoutChargeAmount: price, subtotalAmount: { amount: price, estimated: false }, totalAmount: { amount: price, estimated: false } },
+  discountApplications: [], discountCodes: [], appliedGiftCards: [],
+  units: 1, requiresReview: false, reviewToken: 'fixture-review',
+};
 
 vi.mock('../server/config', () => ({
   loadWebConfig: () => ({
@@ -46,6 +55,24 @@ function createRequest(headers: HeadersInit = {}) {
 }
 
 describe('cart facade transport', () => {
+  it('forwards explicit v2 selection across both facade directions and rejects unknown versions before dispatch', async () => {
+    const fetchApi = vi.fn(async (_url: URL, options: RequestInit) => {
+      expect(new Headers(options.headers).get('x-alva-cart-contract')).toBe('v2');
+      const headers = new Headers();
+      headers.append('Set-Cookie', setCookie);
+      return Response.json(createdV2, { headers });
+    });
+    vi.stubGlobal('fetch', fetchApi);
+    const result = await mutate(createRequest({ 'x-alva-cart-version': 'v2' }), 'cart');
+    expect(result.status).toBe(200);
+    await expect(result.json()).resolves.toMatchObject({ lines: [{ canUpdateQuantity: true, canRemove: true }] });
+    expect(result.headers.getSetCookie()).toEqual([setCookie]);
+    const calls = fetchApi.mock.calls.length;
+    const rejected = await readCart(new Request(`${origin}/api/cart`, { headers: { 'x-alva-cart-version': 'v3' } }));
+    expect(rejected.status).toBe(400);
+    expect(fetchApi).toHaveBeenCalledTimes(calls);
+  });
+
   it('constructs its trust headers and forwards exactly one opaque cart cookie', async () => {
     const fetchApi = vi.fn(async () => Response.json(empty));
     vi.stubGlobal('fetch', fetchApi);

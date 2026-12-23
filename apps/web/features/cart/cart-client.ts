@@ -1,15 +1,15 @@
-import { CartViewSchema, ErrorResponseSchema, type ApiError, type CartView, type Product } from '@alva/contracts';
+import { CartViewV2Schema, ErrorResponseSchema, type ApiError, type CartViewV2, type Product } from '@alva/contracts';
 import { CART_STATE_KEY, readCartState, writeCartState, type CartIntent, type CartState } from './cart-storage';
 
 const LOCK_NAME = 'alva-cart';
 const REQUEST_TIMEOUT = 15_000;
 type Issue = ApiError['error']['code'] | 'browser' | 'storage' | 'storage_lost' | 'cookie_lost' | 'rate_limited' | 'unconfirmed';
-type CartResponse = { ok: true; cart: CartView } | { ok: false; issue: Issue; rejected: boolean; retryAt?: number };
+type CartResponse = { ok: true; cart: CartViewV2 } | { ok: false; issue: Issue; rejected: boolean; retryAt?: number };
 type Variant = Product['variants'][number];
-type Edit = { kind: 'add'; variant: Variant } | { kind: 'quantity'; view: CartView; lineRef: string; quantity: number };
+type Edit = { kind: 'add'; variant: Variant } | { kind: 'quantity'; view: CartViewV2; lineRef: string; quantity: number };
 
 export type BagSnapshot = {
-  cart: CartView | null;
+  cart: CartViewV2 | null;
   loading: boolean;
   working: boolean;
   issue?: Issue;
@@ -27,7 +27,7 @@ async function requestCart(path = '/api/cart', method = 'GET', body?: object): P
       credentials: 'same-origin',
       cache: 'no-store',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT),
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      headers: { 'X-Alva-Cart-Version': 'v2', ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
     if (response.status === 429) {
@@ -37,7 +37,7 @@ async function requestCart(path = '/api/cart', method = 'GET', body?: object): P
     }
     const payload: unknown = await response.json();
     if (response.status === 200) {
-      const parsed = CartViewSchema.safeParse(payload);
+      const parsed = CartViewV2Schema.safeParse(payload);
       if (parsed.success) return { ok: true, cart: parsed.data };
     }
     const parsed = ErrorResponseSchema.safeParse(payload);
@@ -61,34 +61,34 @@ function sendIntent(intent: CartIntent, reviewToken: string | null) {
     : requestCart('/api/cart/lines', 'POST', { ...addBody, reviewToken });
 }
 
-function confirmsIntent(cart: CartView, intent: CartIntent) {
+function confirmsIntent(cart: CartViewV2, intent: CartIntent) {
   if (cart.context !== intent.context || cart.revision !== intent.revision + 1 || cart.lastIntentId !== intent.id) return false;
   if (intent.kind === 'quantity') {
     const target = cart.lines.find(line => line.lineRef === intent.lineRef);
     return intent.quantity === 0
       ? target === undefined
-      : target?.quantity === intent.quantity && target.unitPrice.minor === intent.expectedUnitPriceMinor
+      : target?.quantity === intent.quantity && target.cost.amountPerQuantity.minor === intent.expectedUnitPriceMinor
         && (target.valid || intent.quantity < intent.previousQuantity);
   }
   const [line, duplicate] = cart.lines.filter(line => line.variantId === intent.variantId);
-  return Boolean(line?.valid && !duplicate && line.quantity === intent.quantity && line.unitPrice.minor === intent.expectedUnitPriceMinor);
+  return Boolean(line?.valid && !duplicate && line.quantity === intent.quantity && line.cost.amountPerQuantity.minor === intent.expectedUnitPriceMinor);
 }
 
-function canReplay(cart: CartView, intent: CartIntent) {
+function canReplay(cart: CartViewV2, intent: CartIntent) {
   if (cart.locked) return false;
   if (intent.kind === 'create') return intent.rejected === true && cart.context === null;
   if (cart.context !== intent.context || cart.revision !== intent.revision || !cart.reviewToken) return false;
   if (intent.kind === 'quantity') {
     const line = cart.lines.find(item => item.lineRef === intent.lineRef);
-    return Boolean(line?.editable && line.quantity === intent.previousQuantity && (
-      intent.quantity === 0 || (line.unitPrice.minor === intent.expectedUnitPriceMinor && (
+    return Boolean((intent.quantity === 0 ? line?.canRemove : line?.canUpdateQuantity) && line?.quantity === intent.previousQuantity && (
+      intent.quantity === 0 || (line.cost.amountPerQuantity.minor === intent.expectedUnitPriceMinor && (
         intent.quantity < intent.previousQuantity || (line.valid && !cart.requiresReview)
       ))
     ));
   }
   if (cart.requiresReview) return false;
   const [line, duplicate] = cart.lines.filter(line => line.variantId === intent.variantId);
-  return !line || (!duplicate && line.editable && line.valid && line.unitPrice.minor === intent.expectedUnitPriceMinor);
+  return !line || (!duplicate && line.canUpdateQuantity && line.valid && line.cost.amountPerQuantity.minor === intent.expectedUnitPriceMinor);
 }
 
 /** One instance per storefront shell. Web Locks coordinate instances in different tabs. */
@@ -278,7 +278,7 @@ export class CartClient {
     return this.mutate({ kind: 'add', variant });
   }
 
-  setQuantity(view: CartView, lineRef: string, quantity: number) {
+  setQuantity(view: CartViewV2, lineRef: string, quantity: number) {
     return this.mutate({ kind: 'quantity', view, lineRef, quantity });
   }
 
@@ -321,7 +321,8 @@ export class CartClient {
       if (edit.kind === 'quantity') {
         const line = cart.lines.find(item => item.lineRef === edit.lineRef);
         const sameSnapshot = edit.view.context === cart.context && edit.view.revision === cart.revision;
-        if (!cart.context || !sameSnapshot || !line?.editable || !edit.view.reviewToken) {
+        const permission = edit.quantity === 0 ? line?.canRemove : line?.canUpdateQuantity;
+        if (!cart.context || !sameSnapshot || !line || !permission || !edit.view.reviewToken) {
           this.update({ issue: 'cart_conflict' });
           return false;
         }
@@ -339,13 +340,13 @@ export class CartClient {
           lineRef: edit.lineRef,
           quantity: edit.quantity,
           previousQuantity: line.quantity,
-          expectedUnitPriceMinor: line.unitPrice.minor,
+          expectedUnitPriceMinor: line.cost.amountPerQuantity.minor,
         }, edit.view.reviewToken);
       }
 
       const lines = cart.lines.filter(line => line.variantId === edit.variant.id);
       const current = lines[0];
-      if (lines.length > 1 || current?.editable === false) {
+      if (lines.length > 1 || current?.canUpdateQuantity === false) {
         this.update({ issue: 'cart_conflict' });
         return false;
       }
@@ -359,7 +360,7 @@ export class CartClient {
         return false;
       }
       const price = edit.variant.price.minor;
-      if (current && current.unitPrice.minor !== price) {
+      if (current && current.cost.amountPerQuantity.minor !== price) {
         this.update({ issue: 'price_changed' });
         return false;
       }
