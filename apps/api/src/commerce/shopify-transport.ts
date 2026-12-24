@@ -12,6 +12,16 @@ const storefrontOperations = new Set<object>([
   ...Object.values(SHOPIFY_CATALOG_OPERATIONS), ...Object.values(SHOPIFY_CART_OPERATIONS),
 ]);
 
+export type ShopifyFetch = (url: URL, init: RequestInit) => Promise<Response>;
+
+export function isShopifyStoreDomain(value: string): boolean {
+  return value === value.trim() && SHOP_DOMAIN.test(value);
+}
+
+export function isShopifyBuyerIp(value: unknown): value is string {
+  return typeof value === 'string' && !value.includes('%') && isIP(value) !== 0;
+}
+
 type ShopifyTransportFailure =
   | { kind: 'invalid_config' | 'buyer_ip_unavailable' | 'invalid_request' | 'transport_error' | 'version_mismatch' }
   | { kind: 'http_error'; status: number };
@@ -47,15 +57,15 @@ export async function sendShopifyBuyerOperation<Data>(
     operation: { document: string; dataSchema: z.ZodType<Data> };
     variables: Readonly<Record<string, unknown>>;
   },
-  send: (url: URL, init: RequestInit) => Promise<Response>,
+  send: ShopifyFetch,
 ): Promise<ReturnType<typeof parseShopifyGraphql<Data>> | ShopifyTransportFailure> {
   const { shopDomain, privateToken } = config;
-  if (!shopDomain || shopDomain !== shopDomain.trim() || !SHOP_DOMAIN.test(shopDomain) ||
+  if (!shopDomain || !isShopifyStoreDomain(shopDomain) ||
       !privateToken || /[^\x21-\x7e]/.test(privateToken)) {
     return { kind: 'invalid_config' };
   }
   const { buyerIp, operation, variables } = input;
-  if (typeof buyerIp !== 'string' || buyerIp.includes('%') || isIP(buyerIp) === 0) return { kind: 'buyer_ip_unavailable' };
+  if (!isShopifyBuyerIp(buyerIp)) return { kind: 'buyer_ip_unavailable' };
   if (!storefrontOperations.has(operation)) return { kind: 'invalid_request' };
 
   let body: string;

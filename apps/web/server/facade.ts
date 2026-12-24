@@ -1,5 +1,6 @@
 import 'server-only';
 import { AddCartLineSchema, CART_COOKIE_NAME, CartViewSchema, CartViewV2Schema, CatalogQuerySchema, CatalogResponseSchema, CheckoutRequestSchema, CreateCartSchema, NewsletterRequestSchema, ProductSchema, RecoverFixtureCartSchema, SetCartQuantitySchema, SlugSchema } from '@alva/contracts';
+import { callCatalogApi } from './catalog-api';
 import { loadWebConfig } from './config';
 import { callApi, requestBody, RequestBodyError, unavailable } from './transport';
 
@@ -8,11 +9,11 @@ export async function catalog(request: Request) {
   const query = CatalogQuerySchema.safeParse(Object.fromEntries(params));
   if (!query.success) return unavailable(400, 'invalid_request');
   const path = `/internal/v1/catalog?${new URLSearchParams(query.data)}`;
-  try { return await callApi(loadWebConfig(), { path, method: 'GET', readScope: true, schema: CatalogResponseSchema }); } catch { return unavailable(); }
+  try { return await callCatalogApi(path, CatalogResponseSchema, request); } catch { return unavailable(); }
 }
-export async function product(slug: string) {
+export async function product(slug: string, request?: Request) {
   if (!SlugSchema.safeParse(slug).success) return unavailable(400, 'invalid_request');
-  try { return await callApi(loadWebConfig(), { path: `/internal/v1/products/${encodeURIComponent(slug)}`, method: 'GET', readScope: true, schema: ProductSchema }); } catch { return unavailable(); }
+  try { return await callCatalogApi(`/internal/v1/products/${encodeURIComponent(slug)}`, ProductSchema, request); } catch { return unavailable(); }
 }
 const mutationSchemas = { cart: CreateCartSchema, addLine: AddCartLineSchema, quantity: SetCartQuantitySchema, recoverCart: RecoverFixtureCartSchema, checkout: CheckoutRequestSchema, newsletter: NewsletterRequestSchema } as const;
 type CartVersion = 'v1' | 'v2';
@@ -32,6 +33,7 @@ function cartCookie(request: Request): string | undefined | null {
 export async function mutate(request: Request, operation: keyof typeof mutationSchemas, lineRef?: string) {
   try {
     const config = loadWebConfig();
+    if (config.ALVA_COMMERCE_MODE === 'shopify-preview') return unavailable();
     if (request.headers.get('origin') !== config.ALVA_PUBLIC_ORIGIN || (request.headers.has('sec-fetch-site') && request.headers.get('sec-fetch-site') !== 'same-origin') || request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json') return unavailable(403, 'forbidden');
     if (request.method !== (operation === 'quantity' ? 'PUT' : 'POST')) return unavailable(400, 'invalid_request');
     if (operation === 'quantity' && (!lineRef || !/^[A-Za-z0-9_-]{1,160}$/.test(lineRef))) return unavailable(400, 'invalid_request');
@@ -53,14 +55,20 @@ export async function mutate(request: Request, operation: keyof typeof mutationS
 export async function readCart(request: Request) {
   if (request.method !== 'GET') return unavailable(405, 'invalid_request');
   try {
+    const config = loadWebConfig();
+    if (config.ALVA_COMMERCE_MODE === 'shopify-preview') return unavailable();
     const cartVersion = requestedCartVersion(request);
     if (!cartVersion) return unavailable(400, 'invalid_request');
     const cookie = cartCookie(request);
     if (cookie === null) return unavailable(409, 'cart_invalid');
     const schema = cartVersion === 'v2' ? CartViewV2Schema : CartViewSchema;
-    return await callApi(loadWebConfig(), { path: '/internal/v1/cart', method: 'GET', readScope: false, cartCookie: cookie, schema, cartVersion });
+    return await callApi(config, { path: '/internal/v1/cart', method: 'GET', readScope: false, cartCookie: cookie, schema, cartVersion });
   } catch { return unavailable(); }
 }
 export async function readContinuation() {
-  try { return await callApi(loadWebConfig(), { path: '/internal/v1/checkout/continuation', method: 'GET', readScope: false }); } catch { return unavailable(); }
+  try {
+    const config = loadWebConfig();
+    if (config.ALVA_COMMERCE_MODE === 'shopify-preview') return unavailable();
+    return await callApi(config, { path: '/internal/v1/checkout/continuation', method: 'GET', readScope: false });
+  } catch { return unavailable(); }
 }

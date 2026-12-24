@@ -1,10 +1,12 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
+import type { IncomingHttpHeaders } from 'node:http';
 import Fastify, { type FastifyReply } from 'fastify';
 import { AddCartLineSchema, CartViewSchema, CartViewV2Schema, CatalogQuerySchema, CatalogResponseSchema, CheckoutRequestSchema, CONTRACT_VERSION, CreateCartSchema, LineRefSchema, NewsletterRequestSchema, ProductSchema, RecoverFixtureCartSchema, SetCartQuantitySchema, SlugSchema, type ApiError } from '@alva/contracts';
 import type { ApiConfig } from './config.js';
 import type { CommerceAdapter } from './commerce/adapter.js';
-import { CommerceRateLimitedError, unavailableAdapter } from './commerce/adapter.js';
+import { CommerceRateLimitedError, CommerceUnavailableError, unavailableAdapter } from './commerce/adapter.js';
 import { createFixtureCarts, FixtureCartError } from './commerce/fixture-carts.js';
+import { isShopifyBuyerIp } from './commerce/shopify-transport.js';
 
 function matches(actual: string | undefined, expected: string) {
   if (!actual) return false;
@@ -22,8 +24,19 @@ function errorResponse(reply: FastifyReply, status: number, code: ApiError['erro
   return reply.header('Cache-Control', 'private, no-store').code(status).send({ error: { code, message: errorMessage, reference: randomUUID() } });
 }
 
+const previewMode = 'shopify-preview';
+function requirePreviewBuyerIp(headers: IncomingHttpHeaders): string {
+  const buyerIp = headers['x-alva-buyer-ip'];
+  if (headers['x-alva-catalog-mode'] !== previewMode || !isShopifyBuyerIp(buyerIp)) {
+    throw new CommerceUnavailableError();
+  }
+  return buyerIp;
+}
+
 export function buildApp(config: ApiConfig, adapter: CommerceAdapter = unavailableAdapter) {
-  const carts = config.ALVA_COMMERCE_MODE === 'fixture' && adapter.mode === 'fixture' ? createFixtureCarts(config, adapter) : null;
+  if (config.ALVA_COMMERCE_MODE !== adapter.mode) throw new Error('API commerce mode and adapter must match.');
+  const preview = adapter.mode === previewMode;
+  const carts = adapter.mode === 'fixture' ? createFixtureCarts(config, adapter) : null;
   const app = Fastify({ logger: false, bodyLimit: 16384, requestTimeout: 10000, connectionTimeout: 12000, trustProxy: false, exposeHeadRoutes: false });
   app.setErrorHandler((error: Error & { statusCode?: number }, _request, reply) => {
     if (error instanceof CommerceRateLimitedError) {
@@ -45,16 +58,25 @@ export function buildApp(config: ApiConfig, adapter: CommerceAdapter = unavailab
       if (request.method !== 'GET' && (request.headers['x-alva-origin'] !== config.ALVA_PUBLIC_ORIGIN || request.headers['x-alva-fetch-site'] !== 'same-origin' || request.headers['content-type']?.split(';')[0]?.trim() !== 'application/json')) return errorResponse(reply, 403, 'forbidden');
     });
     internal.get('/catalog', async (request, reply) => {
+      const buyerIp = preview ? requirePreviewBuyerIp(request.headers) : undefined;
       const query = CatalogQuerySchema.safeParse(request.query);
       if (!query.success) return reply.code(400).send({ error: { code: 'invalid_request', message, reference: randomUUID() } });
-      return CatalogResponseSchema.parse(await adapter.catalog(query.data));
+      const catalog = CatalogResponseSchema.parse(await adapter.catalog(query.data, buyerIp));
+      if (preview) reply.header('x-alva-catalog-mode', previewMode);
+      return catalog;
     });
     internal.get<{ Params: { slug: string } }>('/products/:slug', async (request, reply) => {
+      const buyerIp = preview ? requirePreviewBuyerIp(request.headers) : undefined;
       const slug = SlugSchema.safeParse(request.params.slug);
       if (!slug.success) return reply.code(400).send({ error: { code: 'invalid_request', message, reference: randomUUID() } });
-      const product = await adapter.product(slug.data);
-      if (!product) return reply.code(404).send({ error: { code: 'not_found', message: 'Não encontramos esta página.', reference: randomUUID() } });
-      return ProductSchema.parse(product);
+      const product = await adapter.product(slug.data, buyerIp);
+      if (!product) {
+        if (preview) reply.header('x-alva-catalog-mode', previewMode);
+        return reply.code(404).send({ error: { code: 'not_found', message: 'Não encontramos esta página.', reference: randomUUID() } });
+      }
+      const response = ProductSchema.parse(product);
+      if (preview) reply.header('x-alva-catalog-mode', previewMode);
+      return response;
     });
     const disabled = async () => { throw new Error('Operation not implemented.'); };
     internal.get('/cart', async (request, reply) => {

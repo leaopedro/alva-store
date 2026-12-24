@@ -5,6 +5,7 @@ import { useOptimistic, useTransition, type MouseEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import type { CatalogQuery } from '@alva/contracts';
 import { categories } from '../../ui/navigation';
+import { useShopState } from '../../ui/shop-state';
 import controls from '../../ui/controls.module.css';
 import { ProductCard } from './product-card';
 import { catalogHref, defaultCatalogQuery } from './query';
@@ -15,6 +16,7 @@ import { storefrontBrand } from '../../config/storefront-brand';
 import styles from './catalog.module.css';
 
 export function Catalog({ query, result, base = '/colecao' }: { query: CatalogQuery; result: CatalogResult; base?: '/' | '/colecao' }) {
+  const { catalogPreview } = useShopState();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [currentQuery, setCurrentQuery] = useOptimistic(query);
@@ -28,7 +30,7 @@ export function Catalog({ query, result, base = '/colecao' }: { query: CatalogQu
   }
   const allCategories = [{ value: 'tudo' as const, label: 'Tudo' }, ...categories];
   return <div>
-    <p className={styles.demo}>{storefrontBrand.copy.catalogDemoNotice}</p>
+    <p className={styles.demo}>{catalogPreview ? storefrontBrand.copy.catalogPreviewNotice : storefrontBrand.copy.catalogDemoNotice}</p>
     <div className={styles.toolbar}>
       <nav aria-label="Filtrar por categoria" className={styles.filters}>{allCategories.map(category => {
         const next = { ...currentQuery, categoria: category.value };

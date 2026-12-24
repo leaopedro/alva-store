@@ -12,7 +12,7 @@ Reuse any applicable later authorizations. Account creation, subscriptions, prov
 
 Before dispatching work, read these files completely, in order:
 
-1. [Planning context](docs/planning-context.md): accepted D01–D18, evidence and O01–O11 decisions and prerequisites.
+1. [Planning context](docs/planning-context.md): accepted D01–D19, evidence and O01–O11 decisions and prerequisites.
 2. [Functional specification](ALVA_Especificacao_UI_UX_Funcional.md): product authority, S01–S14, original CA/E2E criteria and demo/production distinctions.
 3. [Architecture](docs/architecture.md): ownership, interfaces, transport, cart, checkout, stock and operations design.
 4. [Implementation plan](docs/implementation-plan.md): all 24 tasks, their prerequisites, phase gates and acceptance mapping.

@@ -1,6 +1,7 @@
 import { CatalogResponseSchema, ProductSchema, type CatalogQuery, type Product } from '@alva/contracts';
 import { z } from 'zod';
 import { CommerceRateLimitedError, CommerceUnavailableError, type CommerceAdapter } from './adapter.js';
+import { filterCatalogProducts } from './catalog-query.js';
 import { baselineFixtureProducts, hostileFixtureProduct } from './fixture-data.js';
 
 export const FixtureScenarioSchema = z.enum(['normal', 'out-of-stock', 'price-change', 'missing-image', 'empty', 'error', 'rate-limited', 'hostile', 'cart-locked']);
@@ -31,10 +32,6 @@ export function normalizeFixtureProduct(raw: unknown, allowedHttpsHosts: readonl
   return ProductSchema.parse({ ...raw, images, decorativeSwatches });
 }
 
-function searchable(value: string) {
-  return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR').trim().replace(/\s+/g, ' ');
-}
-const categoryNames = { beachwear: 'Beachwear', moda: 'Moda', pratas: 'Pratas', acessorios: 'Acessórios' } as const;
 function lowestPrice(product: Product) { return Math.min(...product.variants.map((variant) => variant.price.minor)); }
 
 export function createFixtureAdapter(scenario: FixtureScenario = 'normal'): CommerceAdapter {
@@ -60,9 +57,7 @@ export function createFixtureAdapter(scenario: FixtureScenario = 'normal'): Comm
     fixtureCartLocked: scenario === 'cart-locked',
     async catalog(query: CatalogQuery) {
       checkScenario();
-      const needle = searchable(query.q);
-      const result = canonical.filter((product) => (query.categoria === 'tudo' || product.category === query.categoria)
-        && (!needle || searchable([product.name, categoryNames[product.category], product.description, ...product.tags].join(' ')).includes(needle)));
+      const result = filterCatalogProducts(canonical, query);
       if (query.ordem !== 'destaques') result.sort((left, right) => (lowestPrice(left) - lowestPrice(right)) * (query.ordem === 'menor-preco' ? 1 : -1));
       return CatalogResponseSchema.parse({ products: result, total: result.length, nextCursor: null });
     },

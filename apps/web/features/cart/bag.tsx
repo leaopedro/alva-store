@@ -61,7 +61,7 @@ function BagLine({ view, line }: { view: CartViewV2; line: CartViewV2['lines'][n
 }
 
 function BagItems({ onClose, added = false }: { onClose?: () => void; added?: boolean }) {
-  const { bag } = useShopState();
+  const { bag, catalogPreview } = useShopState();
   const view = bag.cart;
   const [announcement, setAnnouncement] = useState('');
   useEffect(() => {
@@ -70,6 +70,7 @@ function BagItems({ onClose, added = false }: { onClose?: () => void; added?: bo
     const timeout = setTimeout(() => setAnnouncement(''), 3000);
     return () => clearTimeout(timeout);
   }, [added]);
+  if (catalogPreview) return <div className={styles.items}><p className={styles.notice}>{storefrontBrand.copy.catalogPreviewNotice}</p></div>;
   const message = view?.lines.length ? announcement : '';
   return <div className={styles.items}>
     <p className={styles.notice}>{storefrontBrand.copy.bagDemoNotice}</p>
@@ -91,9 +92,9 @@ function BagItems({ onClose, added = false }: { onClose?: () => void; added?: bo
 }
 
 function BagSummary({ onClose }: { onClose?: () => void }) {
-  const { bag } = useShopState();
+  const { bag, catalogPreview } = useShopState();
   const noticeId = useId();
-  if (!bag.cart?.lines.length) return null;
+  if (catalogPreview || !bag.cart?.lines.length) return null;
   return <section className={styles.summary} aria-label="Resumo da sacola">
     <p className={styles.subtotal}><span>Subtotal</span><strong>{formatPrice(bag.cart.cost.subtotalAmount.amount.minor)}{bag.cart.cost.subtotalAmount.estimated && <span className={styles.notice}> estimado</span>}</strong></p>
     <p className={styles.subtotal}><span>Total da sacola</span><strong>{formatPrice(bag.cart.cost.totalAmount.amount.minor)}{bag.cart.cost.totalAmount.estimated && <span className={styles.notice}> estimado</span>}</strong></p>
