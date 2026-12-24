@@ -97,6 +97,14 @@ Production deployment `b4a783b8-9726-4fad-b06e-d3855e546639` on the renamed `alv
 - Pedro approved the protected Vercel bootstrap and Preview. Both deployments are READY on `6976186`. The signed-in Preview loaded its fixture home and products. Railway staging redeployed the matching source after its exact origin update and passed `/health` and `/ready`. Production remains unpromoted. [Hosted deployment evidence](configuration.md#protected-fixture-deployments-2026-12-23).
 - Pedro approved **Bikini 01** (`ALVA-BIK-001`) for Shopify and Appmax verification. Railway reported no registered SSH keys, so the read-only Storefront check from the token's existing container needs an approved access path. A separate read-only public Online Store lookup returned HTTP 401. The other sample products and the isolated Appmax procedure, test buyer mailbox and cleanup remain open. T32/T33 still need hosted checkout and guest recovery evidence and independent gates. Pedro owns cost qualification. There is no current complete cost evidence.
 
+## Production promotion preflight (2026-12-24)
+
+Pedro requested production deployment. GitHub `main` still resolves to `69761866088dda8e866fbc9f2389bcc5dffdaff8`. Vercel reports the protected Preview and the unpromoted Production-target bootstrap as READY, with no alias on either production domain. `https://alvapraiadorosa.com/` returned HTTP 404. Railway production still reports CRASHED on the same revision. Railway staging `/ready` returned HTTP 200. These observations do not establish a usable production deployment.
+
+Under Node 24.23.0 and pnpm 11.28.7, `pnpm exec vitest run apps/api/test/modes.test.ts` passed all three controls. Production rejects fixture mode and the current runtime rejects live commerce. The bootstrap has no API binding. Production promotion is blocked on the Shopify integration and the remaining release gates. No deployment or production configuration changed during this preflight.
+
+Railway still reports no SSH keys. The nearest qualification step is to run the approved single-product Storefront BRL read for Bikini 01 inside Railway staging after an approved SSH access path is available. The Appmax no-charge procedure and Phase 3 acceptance remain open.
+
 ## Phase 2 fixture implementation (2026-12-13)
 
 The selected fixture cart uses the local Next facade and Fastify API under the existing private v1 routes. The Phase 1 demo bag is superseded; its browser-local prices and quantities are excluded from canonical cart state. Existing browser favorites are preserved under their original key. The API alone holds runtime fixture cart IDs, JWE and review-signing keys. Navigation and the drawer use canonical line totals, subtotal and badge units.
