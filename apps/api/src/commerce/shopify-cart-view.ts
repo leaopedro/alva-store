@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { CartViewV2Schema, type CartViewV2, type Product } from '@alva/contracts';
+import { normalizeShopifySelectedOptions } from './shopify-product-view.js';
 import { shopifyBrlMinor, type ShopifyCartSnapshot } from './shopify-wire.js';
 
 export class ShopifyCartMappingError extends Error {
@@ -79,7 +80,10 @@ export function mapShopifyCartToAlvaV2(input: {
       .map(variant => ({ product, variant })));
     if (matches.length !== 1) throw new ShopifyCartMappingError('unmapped_variant');
     const { product, variant } = matches[0]!;
-    if (product.id !== providerLine.merchandise.product.id || !optionsMatch(providerLine.merchandise.selectedOptions, variant.options)) {
+    const providerOptions = providerLine.merchandise.selectedOptions;
+    const options = variant.options.length === 0
+      ? normalizeShopifySelectedOptions(providerOptions, product.variants.length) : providerOptions;
+    if (product.id !== providerLine.merchandise.product.id || !optionsMatch(options, variant.options)) {
       throw new ShopifyCartMappingError('unmapped_variant');
     }
     return {
@@ -104,7 +108,8 @@ export function mapShopifyCartToAlvaV2(input: {
         targetType: allocation.targetType,
         application: mapDiscountApplication(allocation.sourceDiscountApplication),
       })),
-      valid: providerLine.merchandise.availableForSale && variant.availability === 'available',
+      valid: providerLine.merchandise.availableForSale && !providerLine.merchandise.currentlyNotInStock
+        && variant.availability === 'available',
     };
   });
   return CartViewV2Schema.parse({

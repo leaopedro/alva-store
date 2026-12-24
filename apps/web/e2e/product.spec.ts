@@ -85,6 +85,20 @@ test('T12 product detail uses fixture variants, intercepted URL history, focus c
   await page.screenshot({ path: 'apps/web/.local-evidence/t12/390-product-overlay.png' });
 });
 
+test('T31 synthetic optionless variant is labelled Único and selected in quick detail', async ({ page }) => {
+  await page.route('**/api/products/argolas-lua', async route => {
+    const response = await route.fetch();
+    const product = await response.json();
+    product.variants[0].options = [];
+    await route.fulfill({ response, json: product });
+  });
+  await page.goto('/colecao?q=Lua');
+  await page.getByRole('article').getByRole('link', { name: 'Ver produto' }).click();
+  const detail = page.getByRole('dialog', { name: 'Detalhe do produto Argolas Lua' });
+  await expect(detail.getByRole('button', { name: 'Único', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(detail.getByRole('button', { name: 'Adicionar à sacola', exact: true })).toBeEnabled();
+});
+
 test('T12 single-option fixture is selected on direct URLs and the detail layout fits all source widths', async ({ page }) => {
   for (const width of [320, 375, 390, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });

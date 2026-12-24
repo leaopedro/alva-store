@@ -57,13 +57,29 @@ const ProductVariant = z.object({
   compareAtPrice: ShopifyMoneyV2Schema.nullable(),
   image: Image.nullable(),
 });
+const DetailImage = Image.extend({
+  url: z.string(),
+  width: z.number().nullish(),
+  height: z.number().nullish(),
+});
+const DetailProductId = z.string().regex(/^gid:\/\/shopify\/Product\/[^/?#\s]+$/);
+const DetailVariant = ProductVariant.extend({
+  id: z.string().regex(/^gid:\/\/shopify\/ProductVariant\/[^/?#\s]+$/),
+  image: DetailImage.nullable(),
+  product: z.object({ id: DetailProductId }),
+});
 const DetailProduct = CatalogProduct.extend({
+  id: DetailProductId,
+  featuredImage: DetailImage.nullable(),
   description: z.string(),
   tags: z.array(z.string()),
   requiresSellingPlan: z.boolean(),
-  images: connection(Image),
-  variants: connection(ProductVariant),
+  images: connection(DetailImage),
+  variants: connection(DetailVariant).extend({
+    pageInfo: PageInfo.safeExtend({ hasPreviousPage: z.boolean() }),
+  }),
 });
+export type ShopifyProductDetail = z.infer<typeof DetailProduct>;
 
 const pageInfoFields = 'hasNextPage endCursor';
 const imageFields = 'url altText width height';
@@ -170,8 +186,9 @@ export const SHOPIFY_CATALOG_OPERATIONS = {
               price { ${moneyFields} }
               compareAtPrice { ${moneyFields} }
               image { ${imageFields} }
+              product { id }
             }
-            pageInfo { ${pageInfoFields} }
+            pageInfo { ${pageInfoFields} hasPreviousPage }
           }
         }
       }

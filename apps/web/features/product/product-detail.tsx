@@ -22,7 +22,7 @@ export function ProductDetail({ product }: { product: Product }) {
   const image = product.images.find(candidate => permittedCatalogMedia(candidate.url));
   const selectedVariant = product.variants.find(variant => variant.id === selected && variant.availability === 'available');
   const labels = [...new Set(product.variants.flatMap(variant => variant.options.map(option => option.name)))];
-  const optionText = (variant: Product['variants'][number]) => variant.options.map(option => option.value).join(' · ');
+  const optionText = (variant: Product['variants'][number]) => variant.options.map(option => option.value).join(' · ') || 'Único';
   const blocked = bagEditingBlocked(bag);
   const showIssue = bag.issue && (attempted || blocked);
 

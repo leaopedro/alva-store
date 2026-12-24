@@ -9,9 +9,11 @@ import {
   validateShopifyCheckoutUrl,
 } from '../src/commerce/shopify-wire.js';
 import { mapShopifyCartToAlvaV2, resolveShopifyCartLine, ShopifyCartMappingError } from '../src/commerce/shopify-cart-view.js';
+import { mapShopifyProductToAlva, ShopifyProductMappingError } from '../src/commerce/shopify-product-view.js';
 
 const syntheticMoney = { amount: '19.95', currencyCode: 'BRL' };
 const syntheticPage = { hasNextPage: false, endCursor: null };
+const syntheticDetailVariantPage = { ...syntheticPage, hasPreviousPage: false };
 const syntheticImage = {
   url: 'https://cdn.example.invalid/synthetic-item.png', altText: 'Synthetic item', width: 320, height: 320,
 };
@@ -33,7 +35,9 @@ const syntheticVariant = {
   price: syntheticMoney,
   compareAtPrice: null,
   image: syntheticImage,
+  product: { id: syntheticCatalogProduct.id },
 };
+const syntheticDefaultOptions = [{ name: 'Title', value: 'Default Title' }];
 const syntheticMoneyDiscount = {
   __typename: 'CartAutomaticDiscountApplication',
   allocationMethod: 'ACROSS',
@@ -56,7 +60,7 @@ const syntheticDetailProduct = {
   tags: ['synthetic'],
   requiresSellingPlan: false,
   images: { nodes: [syntheticImage], pageInfo: syntheticPage },
-  variants: { nodes: [syntheticVariant], pageInfo: syntheticPage },
+  variants: { nodes: [syntheticVariant], pageInfo: syntheticDetailVariantPage },
 };
 const syntheticCartLine = {
   __typename: 'CartLine',
@@ -113,6 +117,190 @@ const syntheticAlvaProduct = {
   decorativeSwatches: [], tags: [], characteristics: [],
 };
 
+function mapSyntheticProduct(rawProduct: unknown) {
+  const { product } = SHOPIFY_CATALOG_OPERATIONS.product.dataSchema.parse({ product: rawProduct });
+  return mapShopifyProductToAlva({ product, category: 'moda', approvedMediaHosts: ['cdn.example.invalid'] });
+}
+
+describe('Shopify product detail projection (synthetic only)', () => {
+  it('preserves ordinary IDs, SKU and plain data while mapping a single default variant to Único', () => {
+    const description = 'Synthetic <script>alert("plain text")</script>.';
+    const product = mapSyntheticProduct({
+      ...syntheticDetailProduct,
+      description,
+      variants: {
+        ...syntheticDetailProduct.variants,
+        nodes: [{ ...syntheticVariant, selectedOptions: syntheticDefaultOptions }],
+      },
+    });
+    expect(product).toEqual({
+      id: syntheticDetailProduct.id,
+      slug: syntheticDetailProduct.handle,
+      name: syntheticDetailProduct.title,
+      category: 'moda',
+      description,
+      images: syntheticAlvaProduct.images,
+      variants: [{ ...syntheticAlvaProduct.variants[0], options: [] }],
+      tags: ['synthetic'],
+      decorativeSwatches: [],
+      characteristics: [],
+    });
+
+    const cart = SHOPIFY_CART_OPERATIONS.read.dataSchema.parse({ cart: {
+      ...syntheticCart,
+      lines: {
+        nodes: [{ ...syntheticCartLine, merchandise: { ...syntheticCartLine.merchandise, selectedOptions: syntheticDefaultOptions } }],
+        pageInfo: syntheticPage,
+      },
+    } }).cart!;
+    expect(mapShopifyCartToAlvaV2({
+      cart, products: [product!], lineReferenceKey: Buffer.alloc(32),
+      state: { context: '00000000-0000-4000-8000-000000000001', revision: 1, lastIntentId: null, requiresReview: false, reviewToken: 'synthetic-review' },
+    }).lines).toMatchObject([{ optionsLabel: 'Único', valid: true, canUpdateQuantity: false, canRemove: true }]);
+  });
+
+  it('preserves genuine options, differently priced variants and default-like labels outside the exact placeholder', () => {
+    const small = {
+      ...syntheticVariant,
+      selectedOptions: [{ name: 'Tamanho', value: 'P' }, { name: 'Cor', value: 'Areia' }],
+    };
+    const medium = {
+      ...small,
+      id: 'gid://shopify/ProductVariant/synthetic-02',
+      sku: 'SYNTH-02',
+      selectedOptions: [{ name: 'Tamanho', value: 'M' }, { name: 'Cor', value: 'Areia' }],
+      price: { amount: '20.0100', currencyCode: 'BRL' },
+    };
+    const mapped = mapSyntheticProduct({
+      ...syntheticDetailProduct,
+      variants: { ...syntheticDetailProduct.variants, nodes: [small, medium] },
+    });
+    expect(mapped?.variants).toEqual([
+      { ...syntheticAlvaProduct.variants[0], options: small.selectedOptions },
+      { id: medium.id, sku: medium.sku, options: medium.selectedOptions, price: { currency: 'BRL', minor: 2001 }, availability: 'available' },
+    ]);
+
+    const genuineOptions = [{ name: 'Title', value: 'Default title' }];
+    for (const nodes of [
+      [{ ...small, selectedOptions: genuineOptions }],
+      [{ ...small, selectedOptions: syntheticDefaultOptions }, medium],
+    ]) {
+      expect(mapSyntheticProduct({
+        ...syntheticDetailProduct, variants: { ...syntheticDetailProduct.variants, nodes },
+      })?.variants[0]?.options).toEqual(nodes[0]?.selectedOptions);
+    }
+  });
+
+  it('invalidates a fresh cart backorder even when mapped product availability is stale', () => {
+    const product = mapSyntheticProduct(syntheticDetailProduct)!;
+    const cart = SHOPIFY_CART_OPERATIONS.read.dataSchema.parse({ cart: {
+      ...syntheticCart,
+      lines: {
+        nodes: [{ ...syntheticCartLine, merchandise: { ...syntheticCartLine.merchandise, currentlyNotInStock: true } }],
+        pageInfo: syntheticPage,
+      },
+    } }).cart!;
+    expect(product.variants[0]?.availability).toBe('available');
+    expect(mapShopifyCartToAlvaV2({
+      cart, products: [product], lineReferenceKey: Buffer.alloc(32),
+      state: { context: '00000000-0000-4000-8000-000000000001', revision: 1, lastIntentId: null, requiresReview: false, reviewToken: 'synthetic-review' },
+    }).lines).toMatchObject([{ valid: false }]);
+  });
+
+  it('keeps featured and gallery images in order using approved exact HTTPS hosts and usable dimensions', () => {
+    const second = { ...syntheticImage, url: 'https://cdn.example.invalid/synthetic-alt.png', altText: null };
+    const unapprovedUrls = [
+      'not a URL',
+      'http://cdn.example.invalid/synthetic.png',
+      'https://sub.cdn.example.invalid/synthetic.png',
+      'https://cdn.example.invalid.another.invalid/synthetic.png',
+      'https://cdn.example.invalid:8443/synthetic.png',
+      'https://user@cdn.example.invalid/synthetic.png',
+      'https://@cdn.example.invalid/synthetic.png',
+      'https://%63dn.example.invalid/synthetic.png',
+      'https:///cdn.example.invalid/synthetic.png',
+    ];
+    const gallery = {
+      nodes: [
+        syntheticImage,
+        ...unapprovedUrls.map(url => ({ ...syntheticImage, url })),
+        { ...second, width: null },
+        { ...second, height: undefined },
+        second,
+      ],
+      pageInfo: syntheticPage,
+    };
+    expect(mapSyntheticProduct({ ...syntheticDetailProduct, images: gallery })?.images).toEqual([
+      syntheticAlvaProduct.images[0],
+      { url: second.url, alt: '', width: second.width, height: second.height },
+    ]);
+    expect(mapSyntheticProduct({
+      ...syntheticDetailProduct, featuredImage: { ...syntheticImage, url: 'not a URL' },
+      images: { ...gallery, nodes: gallery.nodes.slice(1, -1) },
+    })?.images).toEqual([]);
+  });
+
+  it.each([
+    { productAvailable: true, variantAvailable: true, backorder: false, availability: 'available' },
+    { productAvailable: true, variantAvailable: true, backorder: true, availability: 'unavailable' },
+    { productAvailable: true, variantAvailable: false, backorder: false, availability: 'unavailable' },
+    { productAvailable: false, variantAvailable: true, backorder: false, availability: 'unavailable' },
+  ])('maps sale availability $productAvailable/$variantAvailable with backorder $backorder', ({ productAvailable, variantAvailable, backorder, availability }) => {
+    const product = mapSyntheticProduct({
+      ...syntheticDetailProduct, availableForSale: productAvailable,
+      variants: {
+        ...syntheticDetailProduct.variants,
+        nodes: [{ ...syntheticVariant, availableForSale: variantAvailable, currentlyNotInStock: backorder }],
+      },
+    });
+    expect(product?.variants[0]?.availability).toBe(availability);
+  });
+
+  it.each([
+    { name: 'previous variant page', pageInfo: { ...syntheticDetailVariantPage, hasPreviousPage: true } },
+    { name: 'next variant page', pageInfo: { ...syntheticDetailVariantPage, hasNextPage: true, endCursor: 'synthetic-next' } },
+  ])('rejects a $name', ({ pageInfo }) => {
+    expect(() => mapSyntheticProduct({
+      ...syntheticDetailProduct, variants: { ...syntheticDetailProduct.variants, pageInfo },
+    })).toThrowError(new ShopifyProductMappingError('incomplete_variants'));
+  });
+
+  it('preserves a missing product and rejects a product with no variants', () => {
+    expect(mapSyntheticProduct(null)).toBeNull();
+    expect(() => mapSyntheticProduct({
+      ...syntheticDetailProduct, variants: { ...syntheticDetailProduct.variants, nodes: [] },
+    })).toThrowError(new ShopifyProductMappingError('incomplete_variants'));
+  });
+
+  it.each([null, '', ' \t'])('rejects an absent or blank SKU (%j)', sku => {
+    expect(() => mapSyntheticProduct({
+      ...syntheticDetailProduct, variants: { ...syntheticDetailProduct.variants, nodes: [{ ...syntheticVariant, sku }] },
+    })).toThrowError(new ShopifyProductMappingError('missing_sku'));
+  });
+
+  it('rejects selling plans and variants requiring components', () => {
+    const error = new ShopifyProductMappingError('unsupported_product');
+    expect(() => mapSyntheticProduct({ ...syntheticDetailProduct, requiresSellingPlan: true })).toThrowError(error);
+    expect(() => mapSyntheticProduct({
+      ...syntheticDetailProduct,
+      variants: { ...syntheticDetailProduct.variants, nodes: [{ ...syntheticVariant, requiresComponents: true }] },
+    })).toThrowError(error);
+  });
+
+  it('rejects duplicate variant IDs, duplicate SKUs and variants belonging to another product', () => {
+    const error = new ShopifyProductMappingError('invalid_variant_identity');
+    for (const nodes of [
+      [syntheticVariant, { ...syntheticVariant, sku: 'SYNTH-02' }],
+      [syntheticVariant, { ...syntheticVariant, id: 'gid://shopify/ProductVariant/synthetic-02' }],
+      [{ ...syntheticVariant, product: { id: 'gid://shopify/Product/synthetic-02' } }],
+    ]) {
+      expect(() => mapSyntheticProduct({
+        ...syntheticDetailProduct, variants: { ...syntheticDetailProduct.variants, nodes },
+      })).toThrowError(error);
+    }
+  });
+});
+
 describe('Shopify Storefront wire contract (synthetic only)', () => {
   it('pins the selected stable API version', () => {
     expect(SHOPIFY_STOREFRONT_VERSION).toBe('2026-10');
@@ -128,6 +316,7 @@ describe('Shopify Storefront wire contract (synthetic only)', () => {
     expect(SHOPIFY_CATALOG_OPERATIONS.search.document).toContain('totalCount');
     expect(SHOPIFY_CATALOG_OPERATIONS.product.document).toContain('product(handle: $handle)');
     expect(SHOPIFY_CATALOG_OPERATIONS.product.document).toContain('variants(first: $variantsFirst, after: $variantsAfter)');
+    expect(SHOPIFY_CATALOG_OPERATIONS.product.document).toContain('pageInfo { hasNextPage endCursor hasPreviousPage }');
     for (const operation of Object.values(SHOPIFY_CATALOG_OPERATIONS)) {
       expect(operation.document).not.toMatch(/\bmutation\b|\bcheckoutUrl\b/);
       expect(operation.dataSchema.safeParse({ unexpected: true }).success).toBe(false);
@@ -172,8 +361,13 @@ describe('Shopify Storefront wire contract (synthetic only)', () => {
     const invalidPage = { products: { nodes: [syntheticCatalogProduct], pageInfo: { hasNextPage: true, endCursor: null } } };
     expect(parseShopifyGraphql(SHOPIFY_CATALOG_OPERATIONS.browse.dataSchema, { data: invalidPage }))
       .toEqual({ kind: 'invalid_response' });
-    const invalidVariant = { ...syntheticDetailProduct, variants: { nodes: [{ ...syntheticVariant, price: { amount: 'not-money', currencyCode: 'BRL' } }], pageInfo: syntheticPage } };
+    const invalidVariant = { ...syntheticDetailProduct, variants: {
+      nodes: [{ ...syntheticVariant, price: { amount: 'not-money', currencyCode: 'BRL' } }], pageInfo: syntheticDetailVariantPage,
+    } };
     expect(parseShopifyGraphql(SHOPIFY_CATALOG_OPERATIONS.product.dataSchema, { data: { product: invalidVariant } }))
+      .toEqual({ kind: 'invalid_response' });
+    const missingVariantPageInfo = { ...syntheticDetailProduct, variants: { nodes: [syntheticVariant], pageInfo: syntheticPage } };
+    expect(parseShopifyGraphql(SHOPIFY_CATALOG_OPERATIONS.product.dataSchema, { data: { product: missingVariantPageInfo } }))
       .toEqual({ kind: 'invalid_response' });
   });
 
