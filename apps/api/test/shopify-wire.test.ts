@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PRODUCT_IMAGE_LIMIT } from '@alva/contracts';
 import { z } from 'zod';
 import {
   parseShopifyGraphql,
@@ -240,6 +241,19 @@ describe('Shopify product detail projection (synthetic only)', () => {
     })?.images).toEqual([]);
   });
 
+  it('retains the featured image and earliest approved gallery images up to the presentation limit', () => {
+    const gallery = Array.from({ length: PRODUCT_IMAGE_LIMIT }, (_, index) => ({
+      ...syntheticImage, url: `https://cdn.example.invalid/gallery-${index}.png`,
+    }));
+    const mapped = mapSyntheticProduct({
+      ...syntheticDetailProduct,
+      images: { nodes: gallery, pageInfo: syntheticPage },
+    });
+    expect(mapped?.images.map(image => image.url)).toEqual([
+      syntheticImage.url, ...gallery.slice(0, PRODUCT_IMAGE_LIMIT - 1).map(image => image.url),
+    ]);
+  });
+
   it.each([
     { productAvailable: true, variantAvailable: true, backorder: false, availability: 'available' },
     { productAvailable: true, variantAvailable: true, backorder: true, availability: 'unavailable' },
@@ -298,6 +312,20 @@ describe('Shopify product detail projection (synthetic only)', () => {
         ...syntheticDetailProduct, variants: { ...syntheticDetailProduct.variants, nodes },
       })).toThrowError(error);
     }
+  });
+
+  it.each([
+    { name: 'empty options', selectedOptions: [] },
+    { name: 'blank value', selectedOptions: [{ name: 'Tamanho', value: ' ' }] },
+    { name: 'matching customer-visible label', selectedOptions: [{ name: 'Cor', value: 'Único' }] },
+  ])('rejects a second variant with $name', ({ selectedOptions }) => {
+    const alternate = {
+      ...syntheticVariant, id: 'gid://shopify/ProductVariant/synthetic-02', sku: 'SYNTH-02', selectedOptions,
+    };
+    expect(() => mapSyntheticProduct({
+      ...syntheticDetailProduct,
+      variants: { nodes: [syntheticVariant, alternate], pageInfo: syntheticDetailVariantPage },
+    })).toThrowError(new ShopifyProductMappingError('invalid_variant_options'));
   });
 });
 

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const CONTRACT_VERSION = 'v1' as const;
 export const CART_COOKIE_NAME = '__Host-alva-cart';
+export const PRODUCT_IMAGE_LIMIT = 20;
 export const categories = ['tudo', 'beachwear', 'moda', 'pratas', 'acessorios'] as const;
 export const orders = ['destaques', 'menor-preco', 'maior-preco'] as const;
 export const CatalogQuerySchema = z.object({
@@ -16,7 +17,7 @@ export const ImageSchema = z.object({ url: z.string().max(2048), alt: z.string()
 export const ProductSchema = z.object({
   id: z.string().min(1).max(160), slug: SlugSchema, name: z.string().min(1).max(500),
   category: z.enum(['beachwear', 'moda', 'pratas', 'acessorios']), description: z.string().max(10000),
-  images: z.array(ImageSchema).max(20),
+  images: z.array(ImageSchema).max(PRODUCT_IMAGE_LIMIT),
   variants: z.array(z.object({ id: z.string().min(1).max(160), sku: z.string().min(1).max(160), options: z.array(z.object({ name: z.string().max(100), value: z.string().max(100) })).max(10), price: MoneySchema, availability: z.enum(['available', 'unavailable']) })).min(1).max(500),
   decorativeSwatches: z.array(z.object({ label: z.string().max(100), color: z.string().regex(/^#[a-fA-F0-9]{6}$/) })).max(20),
   tags: z.array(z.string().max(100)).max(20), characteristics: z.array(z.object({ label: z.string().max(100), value: z.string().max(1000) })).max(50),

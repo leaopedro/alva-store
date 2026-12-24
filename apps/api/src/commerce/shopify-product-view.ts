@@ -1,8 +1,8 @@
-import { ImageSchema, ProductSchema, type Product } from '@alva/contracts';
+import { ImageSchema, PRODUCT_IMAGE_LIMIT, ProductSchema, type Product } from '@alva/contracts';
 import { shopifyBrlMinor, type ShopifyProductDetail } from './shopify-wire.js';
 
 export class ShopifyProductMappingError extends Error {
-  constructor(readonly code: 'incomplete_variants' | 'unsupported_product' | 'invalid_variant_identity' | 'missing_sku') {
+  constructor(readonly code: 'incomplete_variants' | 'unsupported_product' | 'invalid_variant_identity' | 'invalid_variant_options' | 'missing_sku') {
     super(code);
   }
 }
@@ -26,7 +26,10 @@ function productImages(product: ShopifyProductDetail, approvedMediaHosts: readon
     const parsedImage = ImageSchema.safeParse({
       url: image.url, alt: image.altText ?? '', width: image.width, height: image.height,
     });
-    if (parsedImage.success) images.set(image.url, parsedImage.data);
+    if (parsedImage.success) {
+      images.set(image.url, parsedImage.data);
+      if (images.size === PRODUCT_IMAGE_LIMIT) break;
+    }
   }
   return [...images.values()];
 }
@@ -47,6 +50,7 @@ export function mapShopifyProductToAlva(input: {
 
   const variantIds = new Set<string>();
   const skus = new Set<string>();
+  const optionLabels = new Set<string>();
   const variants = nodes.map(variant => {
     if (variant.requiresComponents) throw new ShopifyProductMappingError('unsupported_product');
     if (!variant.sku?.trim()) throw new ShopifyProductMappingError('missing_sku');
@@ -55,10 +59,17 @@ export function mapShopifyProductToAlva(input: {
     }
     variantIds.add(variant.id);
     skus.add(variant.sku);
+    const options = normalizeShopifySelectedOptions(variant.selectedOptions, nodes.length);
+    const label = options.map(option => option.value).join(' · ').normalize('NFC').replace(/\s+/gu, ' ').trim();
+    if (options.some(option => !option.name.trim() || !option.value.trim()) ||
+        (nodes.length > 1 && (!label || optionLabels.has(label)))) {
+      throw new ShopifyProductMappingError('invalid_variant_options');
+    }
+    optionLabels.add(label);
     return {
       id: variant.id,
       sku: variant.sku,
-      options: normalizeShopifySelectedOptions(variant.selectedOptions, nodes.length),
+      options,
       price: { currency: 'BRL', minor: shopifyBrlMinor(variant.price) },
       availability: product.availableForSale && variant.availableForSale && !variant.currentlyNotInStock
         ? 'available' : 'unavailable',
