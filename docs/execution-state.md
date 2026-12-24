@@ -105,6 +105,12 @@ Under Node 24.23.0 and pnpm 11.28.7, `pnpm exec vitest run apps/api/test/modes.t
 
 Railway still reports no SSH keys. The nearest qualification step is to run the approved single-product Storefront BRL read for Bikini 01 inside Railway staging after an approved SSH access path is available. The Appmax no-charge procedure and Phase 3 acceptance remain open.
 
+## Bikini 01 Storefront qualification (2026-12-24)
+
+Pedro approved a temporary Railway SSH key for one read-only Shopify query from `staging/alva-api-staging`, whose active deployment was `ddae983b-d774-4ff7-be47-e31aa7959d02` on `6976186`. Shopify returned HTTP 200 using Storefront API `2026-10` in Brazil context. **Bikini 01** matched SKU `ALVA-BIK-001`, had one default variant marked available for sale, and returned R$ 129,90. This confirms private Storefront authentication, product identity and BRL presentment for the approved sample. Exact stock quantity, additional samples, Shopify cart and checkout, and Appmax card or Pix remain unverified.
+
+The Shopify private token was used only inside Railway staging. The first registration attempt left no key because the CLI did not discover the temporary public-key path. The isolated SSH agent let the CLI register the temporary key, and the final Railway key listing confirmed its removal. The temporary local key and agent were cleaned up. The query created no cart, checkout, order or payment and made no production configuration change.
+
 ## Phase 2 fixture implementation (2026-12-13)
 
 The selected fixture cart uses the local Next facade and Fastify API under the existing private v1 routes. The Phase 1 demo bag is superseded; its browser-local prices and quantities are excluded from canonical cart state. Existing browser favorites are preserved under their original key. The API alone holds runtime fixture cart IDs, JWE and review-signing keys. Navigation and the drawer use canonical line totals, subtotal and badge units.
