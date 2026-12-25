@@ -1,5 +1,6 @@
 import 'server-only';
 import { randomUUID } from 'node:crypto';
+import { isIP } from 'node:net';
 import type { z } from 'zod';
 import { CART_COOKIE_NAME, ErrorResponseSchema } from '@alva/contracts';
 import type { WebConfig } from './config';
@@ -8,7 +9,7 @@ export const PRIVATE_CACHE = 'private, no-store';
 export class RequestBodyError extends Error {
   constructor(readonly status: 400 | 413, readonly code: 'invalid_request' | 'too_large') { super(code); }
 }
-export function unavailable(status = 503, code: 'unavailable' | 'forbidden' | 'invalid_request' | 'too_large' | 'timeout' | 'cart_invalid' = 'unavailable') {
+export function unavailable(status = 503, code: 'unavailable' | 'forbidden' | 'invalid_request' | 'too_large' | 'timeout' | 'cart_invalid' | 'cart_missing' = 'unavailable') {
   return Response.json({ error: { code, message: 'Não foi possível carregar agora.', reference: randomUUID() } }, { status, headers: { 'Cache-Control': PRIVATE_CACHE } });
 }
 async function limitedText(body: ReadableStream<Uint8Array> | null, limit: number): Promise<string> {
@@ -38,11 +39,19 @@ function isCartSetCookie(value: string, action: CartCookieAction) {
   const maxAge = [...flags].filter(flag => agePattern.test(flag));
   return maxAge.length === 1 && flags.size === 5;
 }
-export async function callApi(config: WebConfig, input: { path: string; method: 'GET' | 'POST' | 'PUT'; readScope: boolean; body?: unknown; schema?: z.ZodType; cartCookie?: string; cartCookieAction?: CartCookieAction }) {
+export async function callApi(config: WebConfig, input: { path: string; method: 'GET' | 'POST' | 'PUT'; readScope: boolean; body?: unknown; schema?: z.ZodType; cartCookie?: string; cartCookieAction?: CartCookieAction; buyerIp?: string }) {
   // Paths originate only from explicit route mappings, never arbitrary browser URLs.
   const headers = new Headers({ authorization: `Bearer ${input.readScope ? config.ALVA_SERVICE_READ_TOKEN : config.ALVA_SERVICE_OPERATIONS_TOKEN}`, accept: 'application/json', 'x-alva-contract-version': 'v1' });
+  const shopifyTestPath = input.path === '/internal/v1/cart' || input.path.startsWith('/internal/v1/cart/') || input.path === '/internal/v1/checkout' || input.path === '/internal/v1/checkout/continuation';
   if (input.cartCookie !== undefined) headers.set('cookie', input.cartCookie);
   if (input.body !== undefined) { headers.set('content-type', 'application/json'); headers.set('x-alva-origin', config.ALVA_PUBLIC_ORIGIN); headers.set('x-alva-fetch-site', 'same-origin'); }
+  if (config.ALVA_COMMERCE_MODE === 'shopify-test' && shopifyTestPath) {
+    if (!input.buyerIp || isIP(input.buyerIp) === 0) return unavailable(403, 'forbidden');
+    headers.set('x-alva-commerce-mode', 'shopify-test');
+    headers.set('x-alva-buyer-ip', input.buyerIp);
+    headers.set('x-alva-origin', config.ALVA_PUBLIC_ORIGIN);
+    headers.set('x-alva-fetch-site', 'same-origin');
+  }
   try {
     const response = await fetch(new URL(input.path, config.ALVA_API_URL), { method: input.method, headers, body: input.body === undefined ? undefined : JSON.stringify(input.body), redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(12000) });
     if (!response.headers.get('content-type')?.startsWith('application/json')) return unavailable();

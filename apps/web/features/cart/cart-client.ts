@@ -1,4 +1,4 @@
-import { CartViewSchema, ErrorResponseSchema, type ApiError, type CartView, type Product } from '@alva/contracts';
+import { CartViewSchema, CheckoutHandoffSchema, ErrorResponseSchema, type ApiError, type CartView, type Product } from '@alva/contracts';
 import { CART_STATE_KEY, readCartState, writeCartState, type CartIntent, type CartState } from './cart-storage';
 
 const LOCK_NAME = 'alva-cart';
@@ -14,11 +14,12 @@ export type BagSnapshot = {
   working: boolean;
   issue?: Issue;
   pending: boolean;
+  pendingCheckout: boolean;
   pendingIntentId?: string;
   canRetryWrite: boolean;
   coolingDown: boolean;
 };
-const initialSnapshot: BagSnapshot = { cart: null, loading: true, working: false, pending: false, canRetryWrite: false, coolingDown: false };
+const initialSnapshot: BagSnapshot = { cart: null, loading: true, working: false, pending: false, pendingCheckout: false, canRetryWrite: false, coolingDown: false };
 
 async function requestCart(path = '/api/cart', method = 'GET', body?: object): Promise<CartResponse> {
   try {
@@ -74,6 +75,31 @@ function confirmsIntent(cart: CartView, intent: CartIntent) {
   return Boolean(line?.valid && !duplicate && line.quantity === intent.quantity && line.unitPrice.minor === intent.expectedUnitPriceMinor);
 }
 
+function confirmsShopifyIntent(cart: CartView, intent: CartIntent) {
+  if (cart.context !== intent.context || cart.lastIntentId !== intent.id) return false;
+  if (intent.kind === 'quantity') {
+    const target = cart.lines.find(line => line.lineRef === intent.lineRef);
+    return intent.quantity === 0 ? target === undefined : target?.quantity === intent.quantity
+      && target.unitPrice.minor === intent.expectedUnitPriceMinor
+      && (target.valid || intent.quantity < intent.previousQuantity);
+  }
+  const [line, duplicate] = cart.lines.filter(line => line.variantId === intent.variantId);
+  return Boolean(line?.valid && !duplicate && line.quantity === intent.quantity && line.unitPrice.minor === intent.expectedUnitPriceMinor);
+}
+
+function sameCartSnapshot(left: CartView, right: CartView) {
+  const stable = (cart: CartView) => JSON.stringify({
+    context: cart.context,
+    revision: cart.revision,
+    lines: cart.lines,
+    subtotal: cart.subtotal,
+    units: cart.units,
+    requiresReview: cart.requiresReview,
+    locked: cart.locked,
+  });
+  return stable(left) === stable(right);
+}
+
 function canReplay(cart: CartView, intent: CartIntent) {
   if (cart.locked) return false;
   if (intent.kind === 'create') return intent.rejected === true && cart.context === null;
@@ -93,6 +119,7 @@ function canReplay(cart: CartView, intent: CartIntent) {
 
 /** One instance per storefront shell. Web Locks coordinate instances in different tabs. */
 export class CartClient {
+  constructor(private readonly commerceMode: 'fixture' | 'shopify-preview' | 'shopify-test' | 'live' = 'fixture') {}
   private snapshot = initialSnapshot;
   private readonly listeners = new Set<() => void>();
   private lastState: CartState | null = null;
@@ -143,8 +170,8 @@ export class CartClient {
     return state;
   }
 
-  private save(context: string | null, intent?: CartIntent) {
-    this.lastState = writeCartState(context, intent);
+  private save(context: string | null, intent?: CartIntent, checkoutIntentId?: string) {
+    this.lastState = writeCartState(context, intent, checkoutIntentId);
     return this.lastState;
   }
 
@@ -178,6 +205,10 @@ export class CartClient {
   }
 
   private async handleRead(result: CartResponse, state: CartState | null, isCurrent?: () => boolean) {
+    if (state?.checkoutIntentId) {
+      this.update({ loading: false, pending: true, pendingCheckout: true, pendingIntentId: state.checkoutIntentId, canRetryWrite: false, issue: 'unconfirmed' });
+      return;
+    }
     const intent = state?.intent;
     if (!result.ok) {
       if (result.retryAt) this.coolDown(result.retryAt);
@@ -243,6 +274,10 @@ export class CartClient {
       }
       return;
     }
+    if (state?.checkoutIntentId) {
+      this.update({ loading: false, pending: true, pendingCheckout: true, pendingIntentId: state.checkoutIntentId, canRetryWrite: false, issue: 'unconfirmed' });
+      return;
+    }
     const intent = state?.intent;
     if (intent?.retryAt && intent.retryAt > Date.now()) {
       this.coolDown(intent.retryAt);
@@ -304,8 +339,9 @@ export class CartClient {
   private async mutate(edit: Edit) {
     return this.withLock(async () => {
       const state = this.state();
-      if (state?.intent) {
-        this.update({ issue: 'unconfirmed', pending: true, pendingIntentId: state.intent.id });
+      if (state?.intent || state?.checkoutIntentId) {
+        const pendingId = state.intent?.id ?? state.checkoutIntentId;
+        this.update({ issue: 'unconfirmed', pending: true, pendingCheckout: Boolean(state.checkoutIntentId), pendingIntentId: pendingId });
         return false;
       }
       const read = await requestCart();
@@ -379,7 +415,15 @@ export class CartClient {
       return false;
     }
 
-    if (result.ok && confirmsIntent(result.cart, sent)) {
+    if (result.ok && (this.commerceMode === 'shopify-test' ? confirmsShopifyIntent(result.cart, sent) : confirmsIntent(result.cart, sent))) {
+      if (this.commerceMode === 'shopify-test') {
+        // In Shopify test mode lastIntentId is set only on this response after
+        // the API's immediate fresh read confirms the exact target. Shopify
+        // does not persist ALVA intent receipts for a later GET.
+        this.save(result.cart.context);
+        this.update({ cart: result.cart, pending: false, pendingIntentId: undefined, canRetryWrite: false, issue: undefined });
+        return true;
+      }
       return this.confirmReceipt(marker);
     } else if (!result.ok && result.retryAt) {
       this.save(context, { ...sent, retryAt: result.retryAt, rejected: !previouslyUncertain });
@@ -495,6 +539,107 @@ export class CartClient {
       await this.handleRead(current, state);
       return false;
     });
+  }
+
+  /** Re-read the private cart under the same cross-tab lock before requesting hosted checkout. */
+  async beginCheckout(displayed: CartView) {
+    if (!navigator.locks || !this.active || this.snapshot.working || this.snapshot.pending || displayed.requiresReview || displayed.locked || !displayed.context || !displayed.reviewToken || !displayed.lines.length || displayed.lines.some(line => !line.valid)) {
+      this.update({ issue: 'unconfirmed' });
+      return false;
+    }
+    try {
+      return await navigator.locks.request(LOCK_NAME, async () => {
+        if (!this.active || this.snapshot.working || this.snapshot.pending) return false;
+        let state: CartState | null;
+        try { state = this.state(); } catch { this.update({ issue: 'storage_lost', pending: true }); return false; }
+        if (state?.intent || state?.checkoutIntentId) { this.update({ issue: 'unconfirmed', pending: true, pendingIntentId: state.intent?.id ?? state.checkoutIntentId }); return false; }
+        this.update({ working: true, issue: undefined });
+        try {
+          const fresh = await requestCart();
+          if (!fresh.ok) { this.update({ working: false, issue: fresh.issue }); return false; }
+          if (!sameCartSnapshot(fresh.cart, displayed) || fresh.cart.requiresReview || fresh.cart.locked || !fresh.cart.lines.length || fresh.cart.lines.some(line => !line.valid)) {
+            this.save(fresh.cart.context);
+            this.update({ cart: fresh.cart, working: false, issue: 'cart_conflict' });
+            return false;
+          }
+          const marker = this.save(fresh.cart.context, undefined, crypto.randomUUID());
+          this.update({ cart: fresh.cart, working: true, pending: true, pendingCheckout: true, pendingIntentId: marker.checkoutIntentId, canRetryWrite: false });
+          let response: Response;
+          try {
+            response = await fetch('/api/checkout', {
+              method: 'POST', credentials: 'same-origin', cache: 'no-store',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ reviewToken: displayed.reviewToken }),
+              signal: AbortSignal.timeout(15_000),
+            });
+          } catch {
+            this.update({ cart: fresh.cart, working: false, issue: 'unconfirmed', pending: true });
+            return false;
+          }
+          const payload: unknown = await response.json().catch(() => null);
+          if (this.state()?.generation !== marker.generation) {
+            this.update({ working: false, pending: true, issue: 'unconfirmed' });
+            return false;
+          }
+          if (response.status === 200) {
+            const handoff = CheckoutHandoffSchema.safeParse(payload);
+            if (handoff.success) {
+              window.location.assign(handoff.data.checkoutUrl);
+              return true;
+            }
+          }
+          const error = ErrorResponseSchema.safeParse(payload);
+          if (error.success && [400, 403, 409, 429].includes(response.status)) {
+            this.save(fresh.cart.context);
+            this.update({ cart: fresh.cart, working: false, pending: false, pendingCheckout: false, pendingIntentId: undefined, issue: error.data.error.code });
+            return false;
+          }
+          this.update({ cart: fresh.cart, working: false, issue: error.success ? error.data.error.code : 'unavailable' });
+          this.update({ pending: true, pendingCheckout: true, pendingIntentId: marker.checkoutIntentId });
+          return false;
+        } catch {
+          this.update({ working: false, issue: 'unavailable' });
+          return false;
+        }
+      });
+    } catch {
+      this.update({ issue: 'browser' });
+      return false;
+    }
+  }
+
+  /** Explicitly retrieve an already-created Shopify hosted checkout URL after an uncertain handoff. */
+  async resumeCheckout() {
+    if (!navigator.locks || !this.active || this.snapshot.working || !this.snapshot.pendingCheckout) return false;
+    try {
+      return await navigator.locks.request(LOCK_NAME, async () => {
+        const state = this.state();
+        if (!state?.checkoutIntentId || this.snapshot.working) return false;
+        this.update({ working: true, pending: true, pendingCheckout: true, issue: 'unconfirmed' });
+        try {
+          const response = await fetch('/api/checkout/continuation', {
+            method: 'GET', credentials: 'same-origin', cache: 'no-store',
+            signal: AbortSignal.timeout(15_000),
+          });
+          const payload: unknown = await response.json().catch(() => null);
+          if (response.status === 200) {
+            const handoff = CheckoutHandoffSchema.safeParse(payload);
+            if (handoff.success) {
+              window.location.assign(handoff.data.checkoutUrl);
+              return true;
+            }
+          }
+          this.update({ working: false, pending: true, pendingCheckout: true, pendingIntentId: state.checkoutIntentId, issue: 'unconfirmed' });
+          return false;
+        } catch {
+          this.update({ working: false, pending: true, pendingCheckout: true, pendingIntentId: state.checkoutIntentId, issue: 'unconfirmed' });
+          return false;
+        }
+      });
+    } catch {
+      this.update({ issue: 'browser', pending: true, pendingCheckout: true });
+      return false;
+    }
   }
 }
 

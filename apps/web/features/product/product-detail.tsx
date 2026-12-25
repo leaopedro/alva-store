@@ -13,7 +13,7 @@ import { categoryLabels, formatPrice, permittedCatalogMedia } from '../catalog/p
 import styles from './product-detail.module.css';
 
 export function ProductDetail({ product }: { product: Product }) {
-  const { bag, cart } = useShopState();
+  const { bag, cart, commerceMode } = useShopState();
   const { openBag } = useOverlayManager();
   const mounted = useRef(false);
   const demoNoticeId = useId();
@@ -23,7 +23,7 @@ export function ProductDetail({ product }: { product: Product }) {
   const selectedVariant = product.variants.find(variant => variant.id === selected && variant.availability === 'available');
   const labels = [...new Set(product.variants.flatMap(variant => variant.options.map(option => option.name)))];
   const optionText = (variant: Product['variants'][number]) => variant.options.map(option => option.value).join(' · ');
-  const blocked = bagEditingBlocked(bag);
+  const blocked = commerceMode === 'shopify-preview' || commerceMode === 'live' || bagEditingBlocked(bag);
   const showIssue = bag.issue && (attempted || blocked);
 
   useEffect(() => {
@@ -60,7 +60,7 @@ export function ProductDetail({ product }: { product: Product }) {
             ? <button type="button" onClick={() => window.location.reload()}>Recarregar produto</button>
             : <button type="button" onClick={event => openBag(event.currentTarget)}>Revisar sacola</button>}
         </div>}
-        <p className={styles.demo} id={demoNoticeId}>{storefrontBrand.copy.productDemoNotice}</p>
+        <p className={styles.demo} id={demoNoticeId}>{commerceMode === 'shopify-preview' ? 'Prévia do catálogo Shopify. A sacola e o checkout estão desativados.' : commerceMode === 'shopify-test' ? 'Ambiente de teste Shopify. Pagamentos devem permanecer no modo de teste Appmax.' : storefrontBrand.copy.productDemoNotice}</p>
       </section>
     </div>
   </main>;

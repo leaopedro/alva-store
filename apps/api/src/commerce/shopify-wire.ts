@@ -189,6 +189,18 @@ const CheckoutUrl = z.string().refine(value => {
   const url = HttpsUrl.safeParse(value);
   return url.success && url.data === value;
 });
+/** Apply the account-qualified redirect boundary after parsing provider syntax. */
+export function validateShopifyCheckoutUrl(value: unknown, expectedHost: string): string | null {
+  const parsed = CheckoutUrl.safeParse(value);
+  if (!parsed.success) return null;
+  try {
+    const url = new URL(parsed.data);
+    if (url.hostname !== expectedHost.toLowerCase() || url.port || url.username || url.password || url.hash) return null;
+    return url.href === parsed.data ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
 const DiscountApplication = z.object({
   __typename: z.string(),
   allocationMethod: z.string(),

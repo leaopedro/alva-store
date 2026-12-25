@@ -1,10 +1,12 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
 import Fastify, { type FastifyReply } from 'fastify';
-import { AddCartLineSchema, CartViewSchema, CatalogQuerySchema, CatalogResponseSchema, CheckoutRequestSchema, CONTRACT_VERSION, CreateCartSchema, LineRefSchema, NewsletterRequestSchema, ProductSchema, RecoverFixtureCartSchema, SetCartQuantitySchema, SlugSchema, type ApiError } from '@alva/contracts';
+import { AddCartLineSchema, CartViewSchema, CatalogQuerySchema, CatalogResponseSchema, CheckoutHandoffSchema, CheckoutRequestSchema, CONTRACT_VERSION, CreateCartSchema, LineRefSchema, NewsletterRequestSchema, ProductSchema, RecoverFixtureCartSchema, SetCartQuantitySchema, SlugSchema, type ApiError } from '@alva/contracts';
 import type { ApiConfig } from './config.js';
 import type { CommerceAdapter } from './commerce/adapter.js';
 import { CommerceRateLimitedError, unavailableAdapter } from './commerce/adapter.js';
 import { createFixtureCarts, FixtureCartError } from './commerce/fixture-carts.js';
+import { ShopifyTestCartError } from './commerce/shopify-test.js';
 
 function matches(actual: string | undefined, expected: string) {
   if (!actual) return false;
@@ -18,12 +20,14 @@ function errorResponse(reply: FastifyReply, status: number, code: ApiError['erro
 
 export function buildApp(config: ApiConfig, adapter: CommerceAdapter = unavailableAdapter) {
   const carts = config.ALVA_COMMERCE_MODE === 'fixture' && adapter.mode === 'fixture' ? createFixtureCarts(config, adapter) : null;
+  const shopifyTestCarts = config.ALVA_COMMERCE_MODE === 'shopify-test' && adapter.mode === 'shopify-test' ? adapter.shopifyTestCarts ?? null : null;
   const app = Fastify({ logger: false, bodyLimit: 16384, requestTimeout: 10000, connectionTimeout: 12000, trustProxy: false, exposeHeadRoutes: false });
   app.setErrorHandler((error: Error & { statusCode?: number }, _request, reply) => {
     if (error instanceof CommerceRateLimitedError) {
       return errorResponse(reply.header('Retry-After', String(error.retryAfterSeconds)), 429, 'unavailable');
     }
     if (error instanceof FixtureCartError) return errorResponse(reply, error.statusCode, error.code, error.message);
+    if (error instanceof ShopifyTestCartError) return errorResponse(reply, error.statusCode, error.code, error.message);
     const status = error.statusCode === 413 ? 413 : error.statusCode && error.statusCode < 500 ? 400 : 503;
     return errorResponse(reply, status, status === 413 ? 'too_large' : status === 400 ? 'invalid_request' : 'unavailable');
   });
@@ -51,40 +55,74 @@ export function buildApp(config: ApiConfig, adapter: CommerceAdapter = unavailab
       return ProductSchema.parse(product);
     });
     const disabled = async () => { throw new Error('Operation not implemented.'); };
-    internal.get('/cart', async (request) => {
+    const requireShopifyTestRequest = (request: import('fastify').FastifyRequest, reply: FastifyReply) => {
+      if (config.ALVA_COMMERCE_MODE !== 'shopify-test') return true;
+      const allowed = request.headers['x-alva-commerce-mode'] === 'shopify-test'
+        && request.headers['x-alva-origin'] === config.ALVA_PUBLIC_ORIGIN
+        && request.headers['x-alva-fetch-site'] === 'same-origin'
+        && typeof request.headers['x-alva-buyer-ip'] === 'string'
+        && isIP(request.headers['x-alva-buyer-ip']) !== 0;
+      if (!allowed) {
+        errorResponse(reply, 403, 'forbidden');
+        return false;
+      }
+      return true;
+    };
+    internal.get('/cart', async (request, reply) => {
+      if (!requireShopifyTestRequest(request, reply)) return;
+      if (shopifyTestCarts) return CartViewSchema.parse(await shopifyTestCarts.read(request.headers.cookie));
       if (!carts) return disabled();
       return CartViewSchema.parse(await carts.read(request.headers.cookie));
     });
     internal.post('/cart', async (request, reply) => {
+      if (!requireShopifyTestRequest(request, reply)) return;
       const target = CreateCartSchema.safeParse(request.body);
       if (!target.success) return errorResponse(reply, 400, 'invalid_request');
+      if (shopifyTestCarts) {
+        const { result, setCookie } = await shopifyTestCarts.create(request.headers.cookie, target.data);
+        return reply.header('Set-Cookie', setCookie).send(CartViewSchema.parse(result));
+      }
       if (!carts) return disabled();
       const { result, setCookie } = await carts.create(request.headers.cookie, target.data);
       return reply.header('Set-Cookie', setCookie).send(result);
     });
     internal.post('/cart/lines', async (request, reply) => {
+      if (!requireShopifyTestRequest(request, reply)) return;
       const target = AddCartLineSchema.safeParse(request.body);
       if (!target.success) return errorResponse(reply, 400, 'invalid_request');
+      if (shopifyTestCarts) return CartViewSchema.parse(await shopifyTestCarts.add(request.headers.cookie, target.data));
       if (!carts) return disabled();
       return carts.add(request.headers.cookie, target.data);
     });
     internal.post('/cart/recovery', async (request, reply) => {
       if (!RecoverFixtureCartSchema.safeParse(request.body).success) return errorResponse(reply, 400, 'invalid_request');
+      if (config.ALVA_COMMERCE_MODE === 'shopify-test') return errorResponse(reply, 503, 'unavailable');
       if (!carts) return disabled();
       const { result, setCookie } = await carts.discardStaleSession(request.headers.cookie);
       return reply.header('Set-Cookie', setCookie).send(result);
     });
     internal.put<{ Params: { lineRef: string } }>('/cart/lines/:lineRef', async (request, reply) => {
+      if (!requireShopifyTestRequest(request, reply)) return;
       const line = LineRefSchema.safeParse(request.params.lineRef);
       const target = SetCartQuantitySchema.safeParse(request.body);
       if (!line.success || !target.success) return errorResponse(reply, 400, 'invalid_request');
+      if (shopifyTestCarts) return CartViewSchema.parse(await shopifyTestCarts.setQuantity(request.headers.cookie, line.data, target.data));
       if (!carts) return disabled();
       return carts.setQuantity(request.headers.cookie, line.data, target.data);
     });
-    internal.get('/checkout/continuation', disabled);
-    const operations = [
-      ['POST', '/checkout', CheckoutRequestSchema], ['POST', '/newsletter', NewsletterRequestSchema],
-    ] as const;
+    internal.get('/checkout/continuation', async (request, reply) => {
+      if (!requireShopifyTestRequest(request, reply)) return;
+      if (!shopifyTestCarts) return disabled();
+      return CheckoutHandoffSchema.parse(await shopifyTestCarts.continuation(request.headers.cookie));
+    });
+    internal.post('/checkout', async (request, reply) => {
+      if (!requireShopifyTestRequest(request, reply)) return;
+      const target = CheckoutRequestSchema.safeParse(request.body);
+      if (!target.success) return errorResponse(reply, 400, 'invalid_request');
+      if (!shopifyTestCarts) return disabled();
+      return CheckoutHandoffSchema.parse(await shopifyTestCarts.checkout(request.headers.cookie, target.data.reviewToken));
+    });
+    const operations = [['POST', '/newsletter', NewsletterRequestSchema]] as const;
     for (const [method, url, schema] of operations) internal.route({ method, url, handler: async (request, reply) => {
       if (!schema.safeParse(request.body).success) return reply.code(400).send({ error: { code: 'invalid_request', message, reference: randomUUID() } });
       return disabled();

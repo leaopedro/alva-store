@@ -25,7 +25,7 @@ const IntentSchema = z.discriminatedUnion('kind', [
     expectedUnitPriceMinor: z.int().nonnegative(),
   }),
 ]);
-const CartStateSchema = z.strictObject({ generation: z.uuid(), context: z.uuid().nullable(), intent: IntentSchema.optional() });
+const CartStateSchema = z.strictObject({ generation: z.uuid(), context: z.uuid().nullable(), intent: IntentSchema.optional(), checkoutIntentId: z.uuid().optional() });
 export type CartIntent = z.infer<typeof IntentSchema>;
 export type CartState = z.infer<typeof CartStateSchema>;
 
@@ -34,8 +34,8 @@ export function readCartState(): CartState | null {
   return raw === null ? null : CartStateSchema.parse(JSON.parse(raw));
 }
 
-export function writeCartState(context: string | null, intent?: CartIntent): CartState {
-  const next = { generation: crypto.randomUUID(), context, intent };
+export function writeCartState(context: string | null, intent?: CartIntent, checkoutIntentId?: string): CartState {
+  const next = { generation: crypto.randomUUID(), context, intent, checkoutIntentId };
   localStorage.setItem(CART_STATE_KEY, JSON.stringify(next));
   return next;
 }

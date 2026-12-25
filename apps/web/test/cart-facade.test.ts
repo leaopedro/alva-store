@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CART_COOKIE_NAME } from '@alva/contracts';
-import { mutate, readCart } from '../server/facade';
+import { mutate, readCart, readContinuation } from '../server/facade';
+
+const mock = vi.hoisted(() => ({ mode: 'fixture' as 'fixture' | 'shopify-preview' | 'shopify-test' | 'live' }));
 
 const origin = 'https://alva.test';
 const operationsToken = 'o'.repeat(32);
@@ -29,13 +31,14 @@ const created = {
 vi.mock('../server/config', () => ({
   loadWebConfig: () => ({
     ALVA_DEPLOYMENT_ENV: 'test',
+    ALVA_COMMERCE_MODE: mock.mode,
     ALVA_PUBLIC_ORIGIN: 'https://alva.test',
     ALVA_API_URL: 'http://127.0.0.1:4100',
     ALVA_SERVICE_READ_TOKEN: 'r'.repeat(32),
     ALVA_SERVICE_OPERATIONS_TOKEN: 'o'.repeat(32),
   }),
 }));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); mock.mode = 'fixture'; });
 
 function createRequest(headers: HeadersInit = {}) {
   return new Request(`${origin}/api/cart`, {
@@ -46,6 +49,68 @@ function createRequest(headers: HeadersInit = {}) {
 }
 
 describe('cart facade transport', () => {
+  it('keeps catalog-only Shopify preview unable to read or mutate a cart', async () => {
+    mock.mode = 'shopify-preview';
+    const fetchApi = vi.fn();
+    vi.stubGlobal('fetch', fetchApi);
+    const response = await readCart(new Request(`${origin}/api/cart`));
+    expect(response.status).toBe(503);
+    expect(fetchApi).not.toHaveBeenCalled();
+    mock.mode = 'fixture';
+  });
+
+  it('forwards only the trusted Vercel buyer IP and private cart cookie for Shopify test checkout', async () => {
+    mock.mode = 'shopify-test';
+    const fetchApi = vi.fn(async () => Response.json({ checkoutUrl: 'https://mhphcq-xc.myshopify.com/checkouts/test' }));
+    vi.stubGlobal('fetch', fetchApi);
+    const response = await mutate(new Request(`${origin}/api/checkout`, {
+      method: 'POST',
+      headers: { origin, 'content-type': 'application/json', cookie, 'x-vercel-forwarded-for': '203.0.113.4' },
+      body: JSON.stringify({ reviewToken: 'review-token' }),
+    }), 'checkout');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    const [, options] = (fetchApi.mock.calls as unknown as [URL, RequestInit][])[0]!;
+    const internal = new Headers(options.headers);
+    expect(internal.get('x-alva-commerce-mode')).toBe('shopify-test');
+    expect(internal.get('x-alva-buyer-ip')).toBe('203.0.113.4');
+    expect(internal.get('cookie')).toBe(cookie);
+    expect(options).toMatchObject({ method: 'POST', redirect: 'error', cache: 'no-store' });
+    mock.mode = 'fixture';
+  });
+
+  it('rejects an invalid trusted buyer IP before provider transport', async () => {
+    mock.mode = 'shopify-test';
+    const fetchApi = vi.fn();
+    vi.stubGlobal('fetch', fetchApi);
+    const response = await mutate(new Request(`${origin}/api/checkout`, {
+      method: 'POST', headers: { origin, 'content-type': 'application/json', cookie, 'x-vercel-forwarded-for': '203.0.113.4, 10.0.0.1' },
+      body: JSON.stringify({ reviewToken: 'review-token' }),
+    }), 'checkout');
+    expect(response.status).toBe(403);
+    expect(fetchApi).not.toHaveBeenCalled();
+    mock.mode = 'fixture';
+  });
+
+  it('allows only an explicit Shopify test continuation read with the protected cart cookie', async () => {
+    mock.mode = 'shopify-test';
+    const fetchApi = vi.fn(async () => Response.json({ checkoutUrl: 'https://mhphcq-xc.myshopify.com/checkouts/existing' }));
+    vi.stubGlobal('fetch', fetchApi);
+    const response = await readContinuation(new Request(`${origin}/api/checkout/continuation`, {
+      headers: { cookie, 'x-vercel-forwarded-for': '203.0.113.4' },
+    }));
+    expect(response.status).toBe(200);
+    const [, options] = (fetchApi.mock.calls as unknown as [URL, RequestInit][])[0]!;
+    const internal = new Headers(options.headers);
+    expect(internal.get('x-alva-commerce-mode')).toBe('shopify-test');
+    expect(internal.get('x-alva-origin')).toBe(origin);
+    expect(internal.get('x-alva-fetch-site')).toBe('same-origin');
+    expect(internal.get('x-alva-buyer-ip')).toBe('203.0.113.4');
+    expect(internal.get('cookie')).toBe(cookie);
+    expect(options).toMatchObject({ method: 'GET', redirect: 'error', cache: 'no-store' });
+    mock.mode = 'fixture';
+  });
+
   it('constructs its trust headers and forwards exactly one opaque cart cookie', async () => {
     const fetchApi = vi.fn(async () => Response.json(empty));
     vi.stubGlobal('fetch', fetchApi);

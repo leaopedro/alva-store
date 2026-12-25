@@ -5,6 +5,7 @@ import { callApi } from '../server/transport';
 const origin = 'https://alva.test';
 const headers = { origin, 'content-type': 'application/json' };
 process.env.ALVA_DEPLOYMENT_ENV = 'test';
+process.env.ALVA_COMMERCE_MODE = 'fixture';
 process.env.ALVA_PUBLIC_ORIGIN = origin;
 process.env.ALVA_API_URL = 'http://127.0.0.1:4100';
 process.env.ALVA_SERVICE_READ_TOKEN = 'r'.repeat(32);
@@ -25,7 +26,7 @@ describe('web mutation request errors', () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () => Response.json({ error: { code: 'unavailable', message: 'Unavailable.', reference: '00000000-0000-4000-8000-000000000000' } }, { status: 429, headers: { 'Retry-After': '30' } });
     try {
-      const response = await callApi({ ALVA_DEPLOYMENT_ENV: 'test', ALVA_PUBLIC_ORIGIN: origin, ALVA_API_URL: 'http://127.0.0.1:4100', ALVA_SERVICE_READ_TOKEN: 'r'.repeat(32), ALVA_SERVICE_OPERATIONS_TOKEN: 'o'.repeat(32) }, { path: '/internal/v1/catalog', method: 'GET', readScope: true });
+      const response = await callApi({ ALVA_DEPLOYMENT_ENV: 'test', ALVA_COMMERCE_MODE: 'fixture', ALVA_PUBLIC_ORIGIN: origin, ALVA_API_URL: 'http://127.0.0.1:4100', ALVA_SERVICE_READ_TOKEN: 'r'.repeat(32), ALVA_SERVICE_OPERATIONS_TOKEN: 'o'.repeat(32) }, { path: '/internal/v1/catalog', method: 'GET', readScope: true });
       expect(response.status).toBe(429);
       expect(response.headers.get('retry-after')).toBe('30');
     } finally { globalThis.fetch = originalFetch; }

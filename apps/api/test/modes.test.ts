@@ -3,6 +3,7 @@ import { loadConfig } from '../src/config.js';
 import { buildApp } from '../src/app.js';
 import { createFixtureAdapter } from '../src/commerce/fixtures.js';
 import { selectCommerceAdapter } from '../src/commerce/select-adapter.js';
+import { validateShopifyCheckoutUrl } from '../src/commerce/shopify-wire.js';
 
 const values = { ALVA_DEPLOYMENT_ENV: 'test', ALVA_COMMERCE_MODE: 'fixture', ALVA_PUBLIC_ORIGIN: 'https://alva.test', ALVA_SERVICE_READ_TOKEN: 'r'.repeat(32), ALVA_SERVICE_OPERATIONS_TOKEN: 'o'.repeat(32), ALVA_CART_COOKIE_KEY: 'a'.repeat(64), ALVA_CART_REVIEW_KEY: 'b'.repeat(64), PORT: '4100' } as NodeJS.ProcessEnv;
 
@@ -13,6 +14,38 @@ describe('mode isolation and API boundary', () => {
     expect(() => loadConfig({ ...values, ALVA_DEPLOYMENT_ENV: 'production', ALVA_COMMERCE_MODE: 'fixture' })).toThrow();
     expect(() => loadConfig({ ...values, ALVA_CART_COOKIE_KEY: undefined })).toThrow();
     expect(() => loadConfig({ ...values, ALVA_CART_COOKIE_KEY: values.ALVA_CART_REVIEW_KEY })).toThrow();
+  });
+  it('requires Shopify test mode to match one staging Railway service and exact preview origin', () => {
+    const staging = {
+      ...values,
+      ALVA_DEPLOYMENT_ENV: 'preview',
+      ALVA_COMMERCE_MODE: 'shopify-test',
+      ALVA_SHOPIFY_STORE_DOMAIN: 'example.myshopify.com',
+      ALVA_SHOPIFY_STOREFRONT_TOKEN: 'storefront-test-token',
+      ALVA_SHOPIFY_TEST_PRODUCT_HANDLE: 'bikini-01',
+      ALVA_SHOPIFY_TEST_PRODUCT_SKU: 'BIKINI-01',
+      ALVA_SHOPIFY_CHECKOUT_HOST: 'checkout.alva.test',
+      RAILWAY_ENVIRONMENT_NAME: 'staging',
+      RAILWAY_PROJECT_ID: 'project-staging',
+      RAILWAY_SERVICE_ID: 'service-staging',
+      ALVA_RAILWAY_STAGING_PROJECT_ID: 'project-staging',
+      ALVA_RAILWAY_STAGING_SERVICE_ID: 'service-staging',
+    } as NodeJS.ProcessEnv;
+    expect(loadConfig(staging).ALVA_COMMERCE_MODE).toBe('shopify-test');
+    expect(() => loadConfig({ ...staging, ALVA_DEPLOYMENT_ENV: 'production' })).toThrow();
+    expect(() => loadConfig({ ...staging, RAILWAY_ENVIRONMENT_NAME: 'production' })).toThrow();
+    expect(() => loadConfig({ ...staging, RAILWAY_SERVICE_ID: 'service-production' })).toThrow();
+    expect(() => loadConfig({ ...staging, ALVA_SHOPIFY_CHECKOUT_HOST: undefined })).toThrow();
+  });
+  it('accepts only the exact configured HTTPS checkout host', () => {
+    expect(validateShopifyCheckoutUrl('https://checkout.alva.test/checkouts/opaque?key=redacted', 'checkout.alva.test'))
+      .toBe('https://checkout.alva.test/checkouts/opaque?key=redacted');
+    expect(validateShopifyCheckoutUrl('https://checkout.alva.test.attacker.invalid/path', 'checkout.alva.test')).toBeNull();
+    expect(validateShopifyCheckoutUrl('https://sub.checkout.alva.test/path', 'checkout.alva.test')).toBeNull();
+    expect(validateShopifyCheckoutUrl('http://checkout.alva.test/path', 'checkout.alva.test')).toBeNull();
+    expect(validateShopifyCheckoutUrl('https://user@checkout.alva.test/path', 'checkout.alva.test')).toBeNull();
+    expect(validateShopifyCheckoutUrl('https://checkout.alva.test:8443/path', 'checkout.alva.test')).toBeNull();
+    expect(validateShopifyCheckoutUrl('https://checkout.alva.test/path#fragment', 'checkout.alva.test')).toBeNull();
   });
   it('does not initiate checkout or newsletter in the foundation', async () => {
     const app = buildApp(loadConfig(values), createFixtureAdapter());

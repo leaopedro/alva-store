@@ -8,7 +8,9 @@ const cookieLifetime = 24 * 60 * 60;
 const reviewLifetime = 5 * 60;
 const version = 'alva-fixture-cart-v1';
 const header = { typ: 'alva-cart+jwt', alg: 'dir', enc: 'A256GCM' } as const;
-const claims = z.object({ sub: z.uuid(), context: ContextSchema, exp: z.number().int().positive() });
+// Provider Cart IDs are confidential capabilities and can contain an opaque key;
+// the authenticated JWE keeps them private. Fixture IDs remain UUIDs at creation.
+const claims = z.object({ sub: z.string().min(1).max(2048), context: ContextSchema, exp: z.number().int().positive() });
 
 export type CartIdentity = { id: string; context: string; expiresAt: number };
 type Snapshot = Pick<CartView, 'revision' | 'lines' | 'subtotal' | 'units' | 'requiresReview'>;
@@ -22,8 +24,8 @@ function cookieValue(rawCookies?: string) {
   return values[0]!.slice(CART_COOKIE_NAME.length + 1);
 }
 
-export function cartIdentity(config: ApiConfig) {
-  const scope = `${config.ALVA_DEPLOYMENT_ENV}:${config.ALVA_PUBLIC_ORIGIN}`;
+export function cartIdentity(config: ApiConfig, providerScope?: string) {
+  const scope = `${config.ALVA_DEPLOYMENT_ENV}:${config.ALVA_PUBLIC_ORIGIN}${providerScope ? `:${providerScope}` : ''}`;
   const cookieKey = Buffer.from(config.ALVA_CART_COOKIE_KEY, 'hex');
   const reviewKey = Buffer.from(config.ALVA_CART_REVIEW_KEY, 'hex');
 

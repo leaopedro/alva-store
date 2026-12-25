@@ -32,7 +32,7 @@ export function bagEditingBlocked(bag: BagSnapshot) {
 }
 
 export function BagFeedback() {
-  const { bag, cart } = useShopState();
+  const { bag, cart, commerceMode } = useShopState();
   if (bag.loading || bag.working) {
     return <p role="status" className={styles.notice}>{bag.loading ? 'Carregando sua sacola…' : 'Atualizando sua sacola…'}</p>;
   }
@@ -44,11 +44,14 @@ export function BagFeedback() {
   return <div className={styles.recovery}>
     <p role="alert">{bagIssueMessage(issue)}</p>
     {locked && issue !== 'cart_locked' && <p>{bagIssueMessage('cart_locked')}</p>}
-    {bag.pending && <p>Consulte a sacola para verificar os itens antes de continuar.</p>}
+    {bag.pendingCheckout
+      ? <p>O handoff do checkout ficou sem confirmação. Retome o checkout existente antes de alterar a sacola.</p>
+      : bag.pending && <p>Consulte a sacola para verificar os itens antes de continuar.</p>}
     {canDiscard && <p>Descarte a sessão indisponível para voltar a adicionar produtos à sacola.</p>}
     {bag.coolingDown && <p role="status">Aguarde antes de tentar novamente.</p>}
     <div className={styles.recoveryActions}>
       <button type="button" disabled={bag.coolingDown} onClick={() => { void cart.refresh(); }}>Consultar sacola</button>
+      {bag.pendingCheckout && commerceMode === 'shopify-test' && <button type="button" disabled={bag.working} onClick={() => { void cart.resumeCheckout(); }}>Retomar checkout existente</button>}
       {bag.canRetryWrite && !locked && <button type="button" disabled={bag.coolingDown} onClick={() => { void cart.retryWrite(bag.pendingIntentId); }}>Tentar alteração novamente</button>}
       {bag.pending && bag.issue === 'rate_limited' && <button type="button" disabled={bag.coolingDown} onClick={() => { void cart.abandonRejectedWrite(bag.pendingIntentId); }}>Desistir desta alteração</button>}
       {issue === 'cookie_lost' && !bag.pending && !locked && <button type="button" onClick={() => { void cart.acknowledgeLoss(); }}>Reconhecer perda</button>}

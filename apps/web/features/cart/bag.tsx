@@ -51,7 +51,7 @@ function BagLine({ view, line }: { view: CartView; line: CartView['lines'][numbe
 }
 
 function BagItems({ onClose, added = false }: { onClose?: () => void; added?: boolean }) {
-  const { bag } = useShopState();
+  const { bag, commerceMode } = useShopState();
   const view = bag.cart;
   const [announcement, setAnnouncement] = useState('');
   useEffect(() => {
@@ -62,7 +62,7 @@ function BagItems({ onClose, added = false }: { onClose?: () => void; added?: bo
   }, [added]);
   const message = view?.lines.length ? announcement : '';
   return <div className={styles.items}>
-    <p className={styles.notice}>{storefrontBrand.copy.bagDemoNotice}</p>
+    <p className={styles.notice}>{commerceMode === 'shopify-preview' ? 'Prévia do catálogo Shopify. A sacola e o checkout estão desativados.' : commerceMode === 'shopify-test' ? 'Sacola de teste Shopify para Bikini 01. Pagamentos devem permanecer no modo de teste Appmax.' : storefrontBrand.copy.bagDemoNotice}</p>
     <p role="status" className={message ? styles.notice : 'sr-only'}>{message}</p>
     <BagFeedback/>
     {view?.requiresReview && <p role="status" className={styles.notice}>Revise os itens e valores da sacola antes de continuar.</p>}
@@ -80,14 +80,27 @@ function BagItems({ onClose, added = false }: { onClose?: () => void; added?: bo
 }
 
 function BagSummary({ onClose }: { onClose?: () => void }) {
-  const { bag } = useShopState();
+  const { bag, cart, commerceMode } = useShopState();
   const noticeId = useId();
+  const [checkoutWorking, setCheckoutWorking] = useState(false);
   if (!bag.cart?.lines.length) return null;
+  const checkoutEnabled = commerceMode === 'shopify-test' && !bag.loading && !bag.working && !bag.pending && !bag.coolingDown && !bag.cart.locked && !bag.cart.requiresReview && bag.cart.lines.every(line => line.valid);
+  async function beginCheckout() {
+    if (!bag.cart || !checkoutEnabled) return;
+    setCheckoutWorking(true);
+    await cart.beginCheckout(bag.cart);
+    setCheckoutWorking(false);
+  }
+  const notice = commerceMode === 'shopify-test'
+    ? 'Você será direcionada ao checkout hospedado da Shopify em modo de teste.'
+    : commerceMode === 'shopify-preview'
+      ? 'A finalização está desativada na prévia do catálogo.'
+      : 'A finalização está indisponível na demonstração.';
   return <section className={styles.summary} aria-label="Resumo da sacola">
     <p className={styles.subtotal}><span>Subtotal</span><strong>{formatPrice(bag.cart.subtotal.minor)}</strong></p>
     <p className={styles.notice}>Frete calculado na finalização.</p>
-    <button type="button" className={`${controls.button} ${controls.primary} ${styles.checkout}`} disabled aria-describedby={noticeId}>Finalizar compra</button>
-    <p className={styles.notice} id={noticeId}>A finalização está indisponível na demonstração.</p>
+    <button type="button" className={`${controls.button} ${controls.primary} ${styles.checkout}`} disabled={!checkoutEnabled || checkoutWorking} aria-describedby={noticeId} onClick={() => { void beginCheckout(); }}>{checkoutWorking ? 'Abrindo checkout…' : 'Finalizar compra'}</button>
+    <p className={styles.notice} id={noticeId}>{notice}</p>
     {onClose
       ? <button type="button" className={styles.continue} onClick={onClose}>Continuar comprando</button>
       : <Link href="/colecao" className={styles.continue}>Continuar comprando</Link>}

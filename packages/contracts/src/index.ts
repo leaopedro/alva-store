@@ -64,6 +64,9 @@ export const CartViewSchema = z.object({
   return units === cart.units && subtotal === BigInt(cart.subtotal.minor);
 }, 'Invalid cart quantities or amounts');
 export const CheckoutRequestSchema = z.object({ reviewToken: ReviewTokenSchema }).strict();
+/** URL returned only after the API verifies the configured Shopify checkout host. */
+export const CheckoutHandoffSchema = z.object({ checkoutUrl: z.url({ protocol: /^https$/ }).max(2048) }).strict();
+export type CheckoutHandoff = z.infer<typeof CheckoutHandoffSchema>;
 export const NewsletterRequestSchema = z.object({ email: z.email().max(254), policyReference: z.string().min(1).max(160) }).strict();
 export type Product = z.infer<typeof ProductSchema>;
 export type CatalogQuery = z.infer<typeof CatalogQuerySchema>;
