@@ -1,6 +1,6 @@
 import type { Product } from '@alva/contracts';
 import type { ShopifyPreviewConfig } from '../config.js';
-import { CommerceUnavailableError, type CommerceAdapter } from './adapter.js';
+import { CommerceRateLimitedError, CommerceUnavailableError, type CommerceAdapter } from './adapter.js';
 import { filterCatalogProducts } from './catalog-query.js';
 import { mapShopifyProductToAlva } from './shopify-product-view.js';
 import { sendShopifyBuyerOperation, type ShopifyFetch } from './shopify-transport.js';
@@ -21,6 +21,8 @@ export function createShopifyPreviewAdapter(config: ShopifyPreviewConfig, send: 
       operation: SHOPIFY_CATALOG_OPERATIONS.product,
       variables: { handle, country: 'BR', imagesFirst: 1, variantsFirst: 1 },
     }, send);
+    if (response.kind === 'http_error' && response.status === 429) throw new CommerceRateLimitedError();
+    if (response.kind === 'graphql_error' && response.codes.includes('THROTTLED')) throw new CommerceRateLimitedError();
     if (response.kind !== 'ready') throw new CommerceUnavailableError();
     const product = mapShopifyProductToAlva({ product: response.data.product, category, approvedMediaHosts: [] });
     if (!product || product.slug !== handle || product.variants.length !== 1 || product.variants[0]?.sku !== sku) {

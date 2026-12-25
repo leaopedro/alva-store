@@ -6,6 +6,8 @@ import { loadConfig } from '../src/config.js';
 
 const values = {
   ALVA_DEPLOYMENT_ENV: 'preview',
+  RAILWAY_ENVIRONMENT_NAME: 'staging',
+  RAILWAY_SERVICE_NAME: 'alva-api-staging',
   ALVA_COMMERCE_MODE: 'shopify-preview',
   ALVA_PUBLIC_ORIGIN: 'https://alva-preview.example.invalid',
   ALVA_SERVICE_READ_TOKEN: 'r'.repeat(32),
@@ -24,6 +26,7 @@ const proofHeader = 'x-alva-catalog-mode';
 const buyerIp = '203.0.113.5';
 const previewHeaders = {
   [proofHeader]: values.ALVA_COMMERCE_MODE,
+  'x-alva-origin': values.ALVA_PUBLIC_ORIGIN,
   'x-alva-buyer-ip': buyerIp,
 };
 const readHeaders = { ...previewHeaders, authorization: `Bearer ${values.ALVA_SERVICE_READ_TOKEN}` };
@@ -80,6 +83,14 @@ describe('Shopify read-only Preview startup', () => {
   it.each(['local', 'test', 'production'] as const)('rejects the Preview adapter for %s', environment => {
     expect(() => loadConfig({ ...values, ALVA_DEPLOYMENT_ENV: environment })).toThrow();
     expect(() => selectCommerceAdapter({ ...loadConfig(values), ALVA_DEPLOYMENT_ENV: environment })).toThrow();
+  });
+
+  it.each([
+    { RAILWAY_ENVIRONMENT_NAME: undefined },
+    { RAILWAY_ENVIRONMENT_NAME: 'production' },
+    { RAILWAY_SERVICE_NAME: 'alva-api' },
+  ])('rejects Preview outside the authorized Railway staging service %j', override => {
+    expect(() => loadConfig({ ...values, ...override })).toThrow('Shopify catalog preview requires the authorized Railway staging service.');
   });
 
   it.each([
@@ -213,6 +224,8 @@ describe('Shopify read-only Preview routes', () => {
 
   it.each([
     { [proofHeader]: undefined },
+    { 'x-alva-origin': undefined },
+    { 'x-alva-origin': 'https://other-preview.example.invalid' },
     { [proofHeader]: 'fixture' },
     { [proofHeader]: ['shopify-preview', 'shopify-preview'] },
     { 'x-alva-buyer-ip': undefined },
@@ -275,6 +288,21 @@ describe('Shopify read-only Preview routes', () => {
       expect(response.json()).toEqual({
         error: { code: 'unavailable', message: 'Não foi possível carregar agora.', reference: expect.any(String) },
       });
+    }
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['HTTP throttling', () => graph({ error: 'rate limited' }, 429)],
+    ['GraphQL throttling', () => graph({ data: { product: null }, errors: [{ message: 'rate limited', extensions: { code: 'THROTTLED' } }] })],
+  ])('preserves Shopify %s as bounded retry guidance', async (_name, provider) => {
+    const { app, send } = setup(provider);
+    for (const url of [catalogUrl, productUrl]) {
+      const response = await app.inject({ url, headers: readHeaders });
+      expect(response.statusCode).toBe(429);
+      expect(response.headers['retry-after']).toBe('5');
+      expect(response.headers[proofHeader]).toBeUndefined();
+      expect(response.json().error).toEqual({ code: 'unavailable', message: 'Não foi possível carregar agora.', reference: expect.any(String) });
     }
     expect(send).toHaveBeenCalledTimes(2);
   });

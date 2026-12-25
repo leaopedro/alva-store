@@ -113,6 +113,7 @@ describe('Shopify Preview catalog provenance', () => {
       expect(Object.fromEntries(new Headers(init?.headers))).toEqual({
         accept: 'application/json', authorization: `Bearer ${previewEnv.ALVA_SERVICE_READ_TOKEN}`,
         'x-alva-contract-version': 'v1', 'x-alva-catalog-mode': 'shopify-preview', 'x-alva-buyer-ip': expectedIp,
+        'x-alva-origin': previewEnv.ALVA_PUBLIC_ORIGIN,
       });
     }
     for (const response of [catalog, detail]) {

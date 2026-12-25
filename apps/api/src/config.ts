@@ -32,6 +32,9 @@ export function loadConfig(env: NodeJS.ProcessEnv): ApiConfig {
   if (config.ALVA_COMMERCE_MODE === 'shopify-preview' && config.ALVA_DEPLOYMENT_ENV !== 'preview') {
     throw new Error('Shopify catalog preview requires a Preview environment.');
   }
+  if (config.ALVA_COMMERCE_MODE === 'shopify-preview' && (
+    env.RAILWAY_ENVIRONMENT_NAME !== 'staging' || env.RAILWAY_SERVICE_NAME !== 'alva-api-staging'
+  )) throw new Error('Shopify catalog preview requires the authorized Railway staging service.');
   if (config.ALVA_DEPLOYMENT_ENV === 'production' && config.ALVA_COMMERCE_MODE !== 'live') throw new Error('Production requires qualified live commerce.');
   if (config.ALVA_DEPLOYMENT_ENV !== 'local' && config.ALVA_DEPLOYMENT_ENV !== 'test' && origin.protocol !== 'https:') throw new Error('Hosted environments require HTTPS.');
   if (config.ALVA_COMMERCE_MODE === 'shopify-preview') {

@@ -62,6 +62,7 @@ export async function callApi(config: WebConfig, input: {
     if (!buyerIp || buyerIp.includes('%') || !isIP(buyerIp)) return unavailable();
     headers.set('x-alva-buyer-ip', buyerIp);
     headers.set('x-alva-catalog-mode', 'shopify-preview');
+    headers.set('x-alva-origin', config.ALVA_PUBLIC_ORIGIN);
   }
   if (input.cartCookie !== undefined) headers.set('cookie', input.cartCookie);
   if (input.cartVersion) headers.set('x-alva-cart-contract', input.cartVersion);

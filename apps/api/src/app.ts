@@ -25,9 +25,9 @@ function errorResponse(reply: FastifyReply, status: number, code: ApiError['erro
 }
 
 const previewMode = 'shopify-preview';
-function requirePreviewBuyerIp(headers: IncomingHttpHeaders): string {
+function requirePreviewBuyerIp(headers: IncomingHttpHeaders, expectedOrigin: string): string {
   const buyerIp = headers['x-alva-buyer-ip'];
-  if (headers['x-alva-catalog-mode'] !== previewMode || !isShopifyBuyerIp(buyerIp)) {
+  if (headers['x-alva-catalog-mode'] !== previewMode || headers['x-alva-origin'] !== expectedOrigin || !isShopifyBuyerIp(buyerIp)) {
     throw new CommerceUnavailableError();
   }
   return buyerIp;
@@ -58,7 +58,7 @@ export function buildApp(config: ApiConfig, adapter: CommerceAdapter = unavailab
       if (request.method !== 'GET' && (request.headers['x-alva-origin'] !== config.ALVA_PUBLIC_ORIGIN || request.headers['x-alva-fetch-site'] !== 'same-origin' || request.headers['content-type']?.split(';')[0]?.trim() !== 'application/json')) return errorResponse(reply, 403, 'forbidden');
     });
     internal.get('/catalog', async (request, reply) => {
-      const buyerIp = preview ? requirePreviewBuyerIp(request.headers) : undefined;
+      const buyerIp = preview ? requirePreviewBuyerIp(request.headers, config.ALVA_PUBLIC_ORIGIN) : undefined;
       const query = CatalogQuerySchema.safeParse(request.query);
       if (!query.success) return reply.code(400).send({ error: { code: 'invalid_request', message, reference: randomUUID() } });
       const catalog = CatalogResponseSchema.parse(await adapter.catalog(query.data, buyerIp));
@@ -66,7 +66,7 @@ export function buildApp(config: ApiConfig, adapter: CommerceAdapter = unavailab
       return catalog;
     });
     internal.get<{ Params: { slug: string } }>('/products/:slug', async (request, reply) => {
-      const buyerIp = preview ? requirePreviewBuyerIp(request.headers) : undefined;
+      const buyerIp = preview ? requirePreviewBuyerIp(request.headers, config.ALVA_PUBLIC_ORIGIN) : undefined;
       const slug = SlugSchema.safeParse(request.params.slug);
       if (!slug.success) return reply.code(400).send({ error: { code: 'invalid_request', message, reference: randomUUID() } });
       const product = await adapter.product(slug.data, buyerIp);

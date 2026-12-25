@@ -1,8 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { buildApp } from '../../api/src/app.js';
-import { loadConfig } from '../../api/src/config.js';
-import { selectCommerceAdapter } from '../../api/src/commerce/select-adapter.js';
-import { catalog, product } from '../server/facade';
+import { buildApp } from '../../../apps/api/src/app.js';
+import { loadConfig } from '../../../apps/api/src/config.js';
+import { selectCommerceAdapter } from '../../../apps/api/src/commerce/select-adapter.js';
+import { catalog, product } from '../../../apps/web/server/facade';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -16,6 +16,7 @@ it('pairs the Vercel catalog facade and Railway preview on one authorized Shopif
   const environment = {
     NODE_ENV: 'test' as const,
     ALVA_DEPLOYMENT_ENV: 'preview', ALVA_COMMERCE_MODE: 'shopify-preview',
+    RAILWAY_ENVIRONMENT_NAME: 'staging', RAILWAY_SERVICE_NAME: 'alva-api-staging',
     ALVA_PUBLIC_ORIGIN: publicOrigin, ALVA_API_URL: apiUrl,
     ALVA_SERVICE_READ_TOKEN: 'r'.repeat(32), ALVA_SERVICE_OPERATIONS_TOKEN: 'o'.repeat(32),
     ALVA_CART_COOKIE_KEY: 'a'.repeat(64), ALVA_CART_REVIEW_KEY: 'b'.repeat(64),
