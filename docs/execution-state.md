@@ -141,6 +141,12 @@ The GitHub branch-only push was denied because the available CLI identity `pedro
 
 T30/T31 remain partial, T32/T33 remain blocked on their own account, procedure and independent gates. No other product type or live cart/payment test is required for D19's basic integration qualification.
 
+## Appmax no-charge procedure research (2026-12-25)
+
+Refreshed official Shopify and Appmax sources. Shopify directs merchants to the third-party provider's own test procedure; Shopify's Bogus/Test gateway is a separate provider and cannot validate Appmax. Appmax's Shopify integration and Pix Transparente guides describe the method apps and 7-minute Pix expiry but do not give Shopify-app card test values, a confirmed-Pix simulation, test-order automation isolation or cleanup steps. Appmax's API manual documents card numbers and automatic/pending Pix behavior for its distinct API sandbox, not the Shopify payment apps; those values must not be assumed to work in Shopify checkout. Details and direct source links are in [provider qualification](provider-qualification.md#appmax-no-charge-test-approval).
+
+No checkout test was run. The deployed Vercel Preview is read-only, with product add and checkout disabled and no Shopify checkout handoff. The owner also retains provider-contact responsibility and the final checkout-submit handoff. Smallest next action: Pedro asks Appmax to confirm exact card and Pix test inputs for the installed Shopify apps, whether those flows create orders/change inventory or trigger fulfillment/recovery/notifications, and the supported cleanup procedure. Use an owner-controlled test mailbox and reconcile Bikini 01's two available units before and after; do not submit until both methods' test mode and downstream effects are confirmed.
+
 ## Phase 2 fixture implementation (2026-12-13)
 
 The selected fixture cart uses the local Next facade and Fastify API under the existing private v1 routes. The Phase 1 demo bag is superseded; its browser-local prices and quantities are excluded from canonical cart state. Existing browser favorites are preserved under their original key. The API alone holds runtime fixture cart IDs, JWE and review-signing keys. Navigation and the drawer use canonical line totals, subtotal and badge units.
