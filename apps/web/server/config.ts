@@ -10,6 +10,7 @@ export function loadWebConfig(env: NodeJS.ProcessEnv = process.env) {
   const local = ['local', 'test'].includes(config.ALVA_DEPLOYMENT_ENV);
   if (config.ALVA_COMMERCE_MODE === 'shopify-preview' && config.ALVA_DEPLOYMENT_ENV !== 'preview') throw new Error('Shopify catalog preview requires a Vercel Preview deployment.');
   if (config.ALVA_COMMERCE_MODE === 'shopify-test' && config.ALVA_DEPLOYMENT_ENV !== 'preview') throw new Error('Shopify test commerce requires a Vercel Preview deployment.');
+  if (['shopify-preview', 'shopify-test'].includes(config.ALVA_COMMERCE_MODE) && (env.VERCEL_ENV !== 'preview' || env.VERCEL !== '1')) throw new Error('Shopify preview modes require native Vercel Preview identity.');
   if (config.ALVA_COMMERCE_MODE === 'live' && config.ALVA_DEPLOYMENT_ENV !== 'production') throw new Error('Live commerce requires the production deployment.');
   if (config.ALVA_DEPLOYMENT_ENV === 'production' && config.ALVA_COMMERCE_MODE !== 'live') throw new Error('Production requires live commerce.');
   if (local ? !['https:', 'http:'].includes(api.protocol) || (api.protocol === 'http:' && !['127.0.0.1', 'localhost', '[::1]'].includes(api.hostname)) : api.protocol !== 'https:' || origin.protocol !== 'https:') throw new Error('Invalid service transport.');

@@ -42,22 +42,9 @@ export function buildApp(config: ApiConfig, adapter: CommerceAdapter = unavailab
       if (!matches(request.headers.authorization, credential)) return errorResponse(reply, 401, 'unauthorized');
       if (request.method !== 'GET' && (request.headers['x-alva-origin'] !== config.ALVA_PUBLIC_ORIGIN || request.headers['x-alva-fetch-site'] !== 'same-origin' || request.headers['content-type']?.split(';')[0]?.trim() !== 'application/json')) return errorResponse(reply, 403, 'forbidden');
     });
-    internal.get('/catalog', async (request, reply) => {
-      const query = CatalogQuerySchema.safeParse(request.query);
-      if (!query.success) return reply.code(400).send({ error: { code: 'invalid_request', message, reference: randomUUID() } });
-      return CatalogResponseSchema.parse(await adapter.catalog(query.data));
-    });
-    internal.get<{ Params: { slug: string } }>('/products/:slug', async (request, reply) => {
-      const slug = SlugSchema.safeParse(request.params.slug);
-      if (!slug.success) return reply.code(400).send({ error: { code: 'invalid_request', message, reference: randomUUID() } });
-      const product = await adapter.product(slug.data);
-      if (!product) return reply.code(404).send({ error: { code: 'not_found', message: 'Não encontramos esta página.', reference: randomUUID() } });
-      return ProductSchema.parse(product);
-    });
-    const disabled = async () => { throw new Error('Operation not implemented.'); };
-    const requireShopifyTestRequest = (request: import('fastify').FastifyRequest, reply: FastifyReply) => {
-      if (config.ALVA_COMMERCE_MODE !== 'shopify-test') return true;
-      const allowed = request.headers['x-alva-commerce-mode'] === 'shopify-test'
+    const requireShopifyRequest = (request: import('fastify').FastifyRequest, reply: FastifyReply) => {
+      if (config.ALVA_COMMERCE_MODE !== 'shopify-test' && config.ALVA_COMMERCE_MODE !== 'shopify-preview') return true;
+      const allowed = request.headers['x-alva-commerce-mode'] === config.ALVA_COMMERCE_MODE
         && request.headers['x-alva-origin'] === config.ALVA_PUBLIC_ORIGIN
         && request.headers['x-alva-fetch-site'] === 'same-origin'
         && typeof request.headers['x-alva-buyer-ip'] === 'string'
@@ -68,18 +55,36 @@ export function buildApp(config: ApiConfig, adapter: CommerceAdapter = unavailab
       }
       return true;
     };
+    internal.get('/catalog', async (request, reply) => {
+      if (!requireShopifyRequest(request, reply)) return;
+      const query = CatalogQuerySchema.safeParse(request.query);
+      if (!query.success) return reply.code(400).send({ error: { code: 'invalid_request', message, reference: randomUUID() } });
+      const context = typeof request.headers['x-alva-buyer-ip'] === 'string' ? { buyerIp: request.headers['x-alva-buyer-ip'] } : undefined;
+      return CatalogResponseSchema.parse(await adapter.catalog(query.data, context));
+    });
+    internal.get<{ Params: { slug: string } }>('/products/:slug', async (request, reply) => {
+      if (!requireShopifyRequest(request, reply)) return;
+      const slug = SlugSchema.safeParse(request.params.slug);
+      if (!slug.success) return reply.code(400).send({ error: { code: 'invalid_request', message, reference: randomUUID() } });
+      const context = typeof request.headers['x-alva-buyer-ip'] === 'string' ? { buyerIp: request.headers['x-alva-buyer-ip'] } : undefined;
+      const product = await adapter.product(slug.data, context);
+      if (!product) return reply.code(404).send({ error: { code: 'not_found', message: 'Não encontramos esta página.', reference: randomUUID() } });
+      return ProductSchema.parse(product);
+    });
+    const disabled = async () => { throw new Error('Operation not implemented.'); };
     internal.get('/cart', async (request, reply) => {
-      if (!requireShopifyTestRequest(request, reply)) return;
-      if (shopifyTestCarts) return CartViewSchema.parse(await shopifyTestCarts.read(request.headers.cookie));
+      if (!requireShopifyRequest(request, reply)) return;
+      const buyerIp = typeof request.headers['x-alva-buyer-ip'] === 'string' ? request.headers['x-alva-buyer-ip'] : undefined;
+      if (shopifyTestCarts) return CartViewSchema.parse(await shopifyTestCarts.read(request.headers.cookie, buyerIp!));
       if (!carts) return disabled();
       return CartViewSchema.parse(await carts.read(request.headers.cookie));
     });
     internal.post('/cart', async (request, reply) => {
-      if (!requireShopifyTestRequest(request, reply)) return;
+      if (!requireShopifyRequest(request, reply)) return;
       const target = CreateCartSchema.safeParse(request.body);
       if (!target.success) return errorResponse(reply, 400, 'invalid_request');
       if (shopifyTestCarts) {
-        const { result, setCookie } = await shopifyTestCarts.create(request.headers.cookie, target.data);
+        const { result, setCookie } = await shopifyTestCarts.create(request.headers.cookie, target.data, request.headers['x-alva-buyer-ip'] as string);
         return reply.header('Set-Cookie', setCookie).send(CartViewSchema.parse(result));
       }
       if (!carts) return disabled();
@@ -87,10 +92,10 @@ export function buildApp(config: ApiConfig, adapter: CommerceAdapter = unavailab
       return reply.header('Set-Cookie', setCookie).send(result);
     });
     internal.post('/cart/lines', async (request, reply) => {
-      if (!requireShopifyTestRequest(request, reply)) return;
+      if (!requireShopifyRequest(request, reply)) return;
       const target = AddCartLineSchema.safeParse(request.body);
       if (!target.success) return errorResponse(reply, 400, 'invalid_request');
-      if (shopifyTestCarts) return CartViewSchema.parse(await shopifyTestCarts.add(request.headers.cookie, target.data));
+      if (shopifyTestCarts) return CartViewSchema.parse(await shopifyTestCarts.add(request.headers.cookie, target.data, request.headers['x-alva-buyer-ip'] as string));
       if (!carts) return disabled();
       return carts.add(request.headers.cookie, target.data);
     });
@@ -102,25 +107,25 @@ export function buildApp(config: ApiConfig, adapter: CommerceAdapter = unavailab
       return reply.header('Set-Cookie', setCookie).send(result);
     });
     internal.put<{ Params: { lineRef: string } }>('/cart/lines/:lineRef', async (request, reply) => {
-      if (!requireShopifyTestRequest(request, reply)) return;
+      if (!requireShopifyRequest(request, reply)) return;
       const line = LineRefSchema.safeParse(request.params.lineRef);
       const target = SetCartQuantitySchema.safeParse(request.body);
       if (!line.success || !target.success) return errorResponse(reply, 400, 'invalid_request');
-      if (shopifyTestCarts) return CartViewSchema.parse(await shopifyTestCarts.setQuantity(request.headers.cookie, line.data, target.data));
+      if (shopifyTestCarts) return CartViewSchema.parse(await shopifyTestCarts.setQuantity(request.headers.cookie, line.data, target.data, request.headers['x-alva-buyer-ip'] as string));
       if (!carts) return disabled();
       return carts.setQuantity(request.headers.cookie, line.data, target.data);
     });
     internal.get('/checkout/continuation', async (request, reply) => {
-      if (!requireShopifyTestRequest(request, reply)) return;
+      if (!requireShopifyRequest(request, reply)) return;
       if (!shopifyTestCarts) return disabled();
-      return CheckoutHandoffSchema.parse(await shopifyTestCarts.continuation(request.headers.cookie));
+      return CheckoutHandoffSchema.parse(await shopifyTestCarts.continuation(request.headers.cookie, request.headers['x-alva-buyer-ip'] as string));
     });
     internal.post('/checkout', async (request, reply) => {
-      if (!requireShopifyTestRequest(request, reply)) return;
+      if (!requireShopifyRequest(request, reply)) return;
       const target = CheckoutRequestSchema.safeParse(request.body);
       if (!target.success) return errorResponse(reply, 400, 'invalid_request');
       if (!shopifyTestCarts) return disabled();
-      return CheckoutHandoffSchema.parse(await shopifyTestCarts.checkout(request.headers.cookie, target.data.reviewToken));
+      return CheckoutHandoffSchema.parse(await shopifyTestCarts.checkout(request.headers.cookie, target.data.reviewToken, request.headers['x-alva-buyer-ip'] as string));
     });
     const operations = [['POST', '/newsletter', NewsletterRequestSchema]] as const;
     for (const [method, url, schema] of operations) internal.route({ method, url, handler: async (request, reply) => {

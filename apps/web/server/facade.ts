@@ -9,11 +9,23 @@ export async function catalog(request: Request) {
   const query = CatalogQuerySchema.safeParse(Object.fromEntries(params));
   if (!query.success) return unavailable(400, 'invalid_request');
   const path = `/internal/v1/catalog?${new URLSearchParams(query.data)}`;
-  try { return await callApi(loadWebConfig(), { path, method: 'GET', readScope: true, schema: CatalogResponseSchema }); } catch { return unavailable(); }
+  try {
+    const config = loadWebConfig();
+    const shopifyMode = config.ALVA_COMMERCE_MODE === 'shopify-test' || config.ALVA_COMMERCE_MODE === 'shopify-preview';
+    const buyerIp = shopifyMode ? request.headers.get('x-vercel-forwarded-for') ?? undefined : undefined;
+    if (shopifyMode && (!buyerIp || isIP(buyerIp) === 0)) return unavailable(403, 'forbidden');
+    return await callApi(config, { path, method: 'GET', readScope: true, schema: CatalogResponseSchema, buyerIp });
+  } catch { return unavailable(); }
 }
-export async function product(slug: string) {
+export async function product(request: Request, slug: string) {
   if (!SlugSchema.safeParse(slug).success) return unavailable(400, 'invalid_request');
-  try { return await callApi(loadWebConfig(), { path: `/internal/v1/products/${encodeURIComponent(slug)}`, method: 'GET', readScope: true, schema: ProductSchema }); } catch { return unavailable(); }
+  try {
+    const config = loadWebConfig();
+    const shopifyMode = config.ALVA_COMMERCE_MODE === 'shopify-test' || config.ALVA_COMMERCE_MODE === 'shopify-preview';
+    const buyerIp = shopifyMode ? request.headers.get('x-vercel-forwarded-for') ?? undefined : undefined;
+    if (shopifyMode && (!buyerIp || isIP(buyerIp) === 0)) return unavailable(403, 'forbidden');
+    return await callApi(config, { path: `/internal/v1/products/${encodeURIComponent(slug)}`, method: 'GET', readScope: true, schema: ProductSchema, buyerIp });
+  } catch { return unavailable(); }
 }
 const mutationSchemas = { cart: CreateCartSchema, addLine: AddCartLineSchema, quantity: SetCartQuantitySchema, recoverCart: RecoverFixtureCartSchema, checkout: CheckoutRequestSchema, newsletter: NewsletterRequestSchema } as const;
 function cartCookie(request: Request): string | undefined | null {

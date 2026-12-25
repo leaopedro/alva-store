@@ -42,12 +42,12 @@ function isCartSetCookie(value: string, action: CartCookieAction) {
 export async function callApi(config: WebConfig, input: { path: string; method: 'GET' | 'POST' | 'PUT'; readScope: boolean; body?: unknown; schema?: z.ZodType; cartCookie?: string; cartCookieAction?: CartCookieAction; buyerIp?: string }) {
   // Paths originate only from explicit route mappings, never arbitrary browser URLs.
   const headers = new Headers({ authorization: `Bearer ${input.readScope ? config.ALVA_SERVICE_READ_TOKEN : config.ALVA_SERVICE_OPERATIONS_TOKEN}`, accept: 'application/json', 'x-alva-contract-version': 'v1' });
-  const shopifyTestPath = input.path === '/internal/v1/cart' || input.path.startsWith('/internal/v1/cart/') || input.path === '/internal/v1/checkout' || input.path === '/internal/v1/checkout/continuation';
+  const shopifyTestPath = input.path.startsWith('/internal/v1/');
   if (input.cartCookie !== undefined) headers.set('cookie', input.cartCookie);
   if (input.body !== undefined) { headers.set('content-type', 'application/json'); headers.set('x-alva-origin', config.ALVA_PUBLIC_ORIGIN); headers.set('x-alva-fetch-site', 'same-origin'); }
-  if (config.ALVA_COMMERCE_MODE === 'shopify-test' && shopifyTestPath) {
+  if ((config.ALVA_COMMERCE_MODE === 'shopify-test' || config.ALVA_COMMERCE_MODE === 'shopify-preview') && shopifyTestPath) {
     if (!input.buyerIp || isIP(input.buyerIp) === 0) return unavailable(403, 'forbidden');
-    headers.set('x-alva-commerce-mode', 'shopify-test');
+    headers.set('x-alva-commerce-mode', config.ALVA_COMMERCE_MODE);
     headers.set('x-alva-buyer-ip', input.buyerIp);
     headers.set('x-alva-origin', config.ALVA_PUBLIC_ORIGIN);
     headers.set('x-alva-fetch-site', 'same-origin');

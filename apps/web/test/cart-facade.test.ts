@@ -59,6 +59,21 @@ describe('cart facade transport', () => {
     mock.mode = 'fixture';
   });
 
+  it('forwards trusted buyer IP with the read-only Shopify preview marker for catalog reads', async () => {
+    mock.mode = 'shopify-preview';
+    const fetchApi = vi.fn(async () => Response.json({ products: [], total: 0, nextCursor: null }));
+    vi.stubGlobal('fetch', fetchApi);
+    const response = await (await import('../server/facade')).catalog(new Request(`${origin}/api/catalog`, {
+      headers: { 'x-vercel-forwarded-for': '203.0.113.9', 'x-forwarded-for': '198.51.100.8' },
+    }));
+    expect(response.status).toBe(200);
+    const [, options] = (fetchApi.mock.calls as unknown as [URL, RequestInit][])[0]!;
+    const internal = new Headers(options.headers);
+    expect(internal.get('x-alva-commerce-mode')).toBe('shopify-preview');
+    expect(internal.get('x-alva-buyer-ip')).toBe('203.0.113.9');
+    expect(internal.has('x-forwarded-for')).toBe(false);
+  });
+
   it('forwards only the trusted Vercel buyer IP and private cart cookie for Shopify test checkout', async () => {
     mock.mode = 'shopify-test';
     const fetchApi = vi.fn(async () => Response.json({ checkoutUrl: 'https://mhphcq-xc.myshopify.com/checkouts/test' }));
