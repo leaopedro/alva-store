@@ -32,7 +32,7 @@ function SearchRetry({ retryAt, onRetry }: { retryAt: number; onRetry: () => voi
 export function SearchPanel({ initialQuery = '', autoFocus = true, onNavigate, heading = 'h2', titleId }: {
   initialQuery?: string; autoFocus?: boolean; onNavigate?: () => void; heading?: 'h1' | 'h2'; titleId?: string;
 }) {
-  const { catalogPreview } = useShopState();
+  const { catalogPreview, shopifyTest } = useShopState();
   const router = useRouter();
   const inputId = useId();
   const [text, setText] = useState(initialQuery.slice(0, 120));
@@ -84,7 +84,7 @@ export function SearchPanel({ initialQuery = '', autoFocus = true, onNavigate, h
   return <section className={styles.panel} aria-labelledby={titleId || `${inputId}-title`}>
     <p className={controls.eyebrow}>BUSCA</p>
     <Title id={titleId || `${inputId}-title`} className={styles.title}>O que você está procurando?</Title>
-    <p className={styles.demo}>{catalogPreview ? storefrontBrand.copy.catalogPreviewNotice : storefrontBrand.copy.searchDemoNotice}</p>
+    <p className={styles.demo}>{catalogPreview ? storefrontBrand.copy.catalogPreviewNotice : shopifyTest ? storefrontBrand.copy.shopifyTestNotice : storefrontBrand.copy.searchDemoNotice}</p>
     <form className={styles.form} onSubmit={event => {
       event.preventDefault();
       if (blockedUntil.current > Date.now()) { setState({ kind: 'error', query, retryAt: blockedUntil.current }); return; }

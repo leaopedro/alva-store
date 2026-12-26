@@ -38,13 +38,14 @@ const createdV2 = {
 vi.mock('../server/config', () => ({
   loadWebConfig: () => ({
     ALVA_DEPLOYMENT_ENV: 'test',
+    ALVA_COMMERCE_MODE: process.env.ALVA_COMMERCE_MODE,
     ALVA_PUBLIC_ORIGIN: 'https://alva.test',
     ALVA_API_URL: 'http://127.0.0.1:4100',
     ALVA_SERVICE_READ_TOKEN: 'r'.repeat(32),
     ALVA_SERVICE_OPERATIONS_TOKEN: 'o'.repeat(32),
   }),
 }));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 function createRequest(headers: HeadersInit = {}) {
   return new Request(`${origin}/api/cart`, {
@@ -55,6 +56,30 @@ function createRequest(headers: HeadersInit = {}) {
 }
 
 describe('cart facade transport', () => {
+  it('forwards Shopify-test checkout through the explicit v2 and trusted buyer boundary', async () => {
+    vi.stubEnv('ALVA_COMMERCE_MODE', 'shopify-test');
+    const fetchApi = vi.fn(async (_url: URL, options: RequestInit) => {
+      const headers = new Headers(options.headers);
+      expect(headers.get('x-alva-cart-contract')).toBe('v2');
+      expect(headers.get('x-alva-commerce-mode')).toBe('shopify-test');
+      expect(headers.get('x-alva-buyer-ip')).toBe('198.51.100.17');
+      expect(headers.get('cookie')).toBe(cookie);
+      return Response.json({ checkoutUrl: 'https://checkout.alva.test/checkouts/opaque' });
+    });
+    vi.stubGlobal('fetch', fetchApi);
+    const result = await mutate(new Request(`${origin}/api/checkout`, {
+      method: 'POST',
+      headers: {
+        origin, host: 'alva.test', 'content-type': 'application/json',
+        'x-alva-cart-version': 'v2', 'x-vercel-forwarded-for': '198.51.100.17', cookie,
+      },
+      body: JSON.stringify({ reviewToken: 'test-review' }),
+    }), 'checkout');
+    expect(result.status).toBe(200);
+    await expect(result.json()).resolves.toEqual({ checkoutUrl: 'https://checkout.alva.test/checkouts/opaque' });
+    expect(fetchApi).toHaveBeenCalledOnce();
+  });
+
   it('forwards explicit v2 selection across both facade directions and rejects unknown versions before dispatch', async () => {
     const fetchApi = vi.fn(async (_url: URL, options: RequestInit) => {
       expect(new Headers(options.headers).get('x-alva-cart-contract')).toBe('v2');

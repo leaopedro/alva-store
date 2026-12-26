@@ -61,7 +61,7 @@ function BagLine({ view, line }: { view: CartViewV2; line: CartViewV2['lines'][n
 }
 
 function BagItems({ onClose, added = false }: { onClose?: () => void; added?: boolean }) {
-  const { bag, catalogPreview } = useShopState();
+  const { bag, catalogPreview, shopifyTest } = useShopState();
   const view = bag.cart;
   const [announcement, setAnnouncement] = useState('');
   useEffect(() => {
@@ -73,7 +73,7 @@ function BagItems({ onClose, added = false }: { onClose?: () => void; added?: bo
   if (catalogPreview) return <div className={styles.items}><p className={styles.notice}>{storefrontBrand.copy.catalogPreviewNotice}</p></div>;
   const message = view?.lines.length ? announcement : '';
   return <div className={styles.items}>
-    <p className={styles.notice}>{storefrontBrand.copy.bagDemoNotice}</p>
+    <p className={styles.notice}>{shopifyTest ? storefrontBrand.copy.shopifyTestNotice : storefrontBrand.copy.bagDemoNotice}</p>
     <p role="status" className={message ? styles.notice : 'sr-only'}>{message}</p>
     <BagFeedback/>
     {view?.requiresReview && <p role="status" className={styles.notice}>Revise os itens e valores da sacola antes de continuar.</p>}
@@ -92,7 +92,7 @@ function BagItems({ onClose, added = false }: { onClose?: () => void; added?: bo
 }
 
 function BagSummary({ onClose }: { onClose?: () => void }) {
-  const { bag, catalogPreview } = useShopState();
+  const { bag, cart, catalogPreview, shopifyTest } = useShopState();
   const noticeId = useId();
   if (catalogPreview || !bag.cart?.lines.length) return null;
   return <section className={styles.summary} aria-label="Resumo da sacola">
@@ -105,8 +105,8 @@ function BagSummary({ onClose }: { onClose?: () => void }) {
       Cartão-presente terminado em {card.lastCharacters}: débito de {formatPrice(card.amountUsed.minor)}, crédito aplicado de {formatPrice(card.presentmentAmountUsed.minor)}; saldo {formatPrice(card.balance.minor)}.
     </p>)}
     <p className={styles.notice}>Frete calculado na finalização.</p>
-    <button type="button" className={`${controls.button} ${controls.primary} ${styles.checkout}`} disabled aria-describedby={noticeId}>Finalizar compra</button>
-    <p className={styles.notice} id={noticeId}>A finalização está indisponível na demonstração.</p>
+    <button type="button" className={`${controls.button} ${controls.primary} ${styles.checkout}`} disabled={!shopifyTest || bag.working || bag.pending || bag.cart.requiresReview || !bag.cart.reviewToken} onClick={() => { void cart.checkout(); }} aria-describedby={noticeId}>Finalizar compra</button>
+    <p className={styles.notice} id={noticeId}>{shopifyTest ? 'A Shopify valida novamente a sacola antes de abrir o checkout hospedado.' : 'A finalização está indisponível na demonstração.'}</p>
     {onClose
       ? <button type="button" className={styles.continue} onClick={onClose}>Continuar comprando</button>
       : <Link href="/colecao" className={styles.continue}>Continuar comprando</Link>}

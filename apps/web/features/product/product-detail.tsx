@@ -13,7 +13,7 @@ import { categoryLabels, formatPrice, permittedCatalogMedia } from '../catalog/p
 import styles from './product-detail.module.css';
 
 export function ProductDetail({ product }: { product: Product }) {
-  const { bag, cart, catalogPreview } = useShopState();
+  const { bag, cart, catalogPreview, shopifyTest } = useShopState();
   const { openBag } = useOverlayManager();
   const mounted = useRef(false);
   const demoNoticeId = useId();
@@ -60,7 +60,7 @@ export function ProductDetail({ product }: { product: Product }) {
             ? <button type="button" onClick={() => window.location.reload()}>Recarregar produto</button>
             : <button type="button" onClick={event => openBag(event.currentTarget)}>Revisar sacola</button>}
         </div>}
-        <p className={styles.demo} id={demoNoticeId}>{catalogPreview ? storefrontBrand.copy.catalogPreviewNotice : storefrontBrand.copy.productDemoNotice}</p>
+        <p className={styles.demo} id={demoNoticeId}>{catalogPreview ? storefrontBrand.copy.catalogPreviewNotice : shopifyTest ? storefrontBrand.copy.shopifyTestNotice : storefrontBrand.copy.productDemoNotice}</p>
       </section>
     </div>
   </main>;

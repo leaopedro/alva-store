@@ -60,6 +60,7 @@ export const storefrontBrand = {
     demoNotice: 'Loja de teste · Produtos e preços ilustrativos',
     catalogDemoNotice: 'Ambiente de demonstração. Produtos e preços ilustrativos.',
     catalogPreviewNotice: 'Prévia do catálogo Shopify. Sacola e compras indisponíveis neste ambiente.',
+    shopifyTestNotice: 'Ambiente de teste Shopify/Appmax. Uma confirmação de pagamento pode criar um pedido de teste e alterar o estoque.',
     searchDemoNotice: 'Produtos e preços ilustrativos.',
     productAddToBagLabel: 'Adicionar à sacola',
     bagDemoNotice: 'Sacola de demonstração. Produtos e preços ilustrativos. Nenhum pagamento será cobrado.',

@@ -26,6 +26,7 @@ function readFavorites(): FavoriteSnapshot {
 
 type ShopState = {
   catalogPreview: boolean;
+  shopifyTest: boolean;
   favorites: string[];
   favoritesReady: boolean;
   favoritesPersistent: boolean;
@@ -35,7 +36,7 @@ type ShopState = {
 };
 const ShopStateContext = createContext<ShopState | null>(null);
 
-export function ShopStateProvider({ children, catalogPreview = false }: { children: ReactNode; catalogPreview?: boolean }) {
+export function ShopStateProvider({ children, catalogPreview = false, shopifyTest = false }: { children: ReactNode; catalogPreview?: boolean; shopifyTest?: boolean }) {
   const [favorites, setFavorites] = useState(initialFavorites);
   const favoriteRef = useRef(initialFavorites);
   const [feedback, setFeedback] = useState<{ message: string }>();
@@ -98,6 +99,7 @@ export function ShopStateProvider({ children, catalogPreview = false }: { childr
 
   return <ShopStateContext.Provider value={{
     catalogPreview,
+    shopifyTest,
     favorites: favorites.ids, favoritesReady: favorites.ready, favoritesPersistent: favorites.persistent,
     toggleFavorite, bag, cart,
   }}>

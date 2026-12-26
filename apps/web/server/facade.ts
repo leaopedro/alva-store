@@ -1,5 +1,5 @@
 import 'server-only';
-import { AddCartLineSchema, CART_COOKIE_NAME, CartViewSchema, CartViewV2Schema, CatalogQuerySchema, CatalogResponseSchema, CheckoutRequestSchema, CreateCartSchema, NewsletterRequestSchema, ProductSchema, RecoverFixtureCartSchema, SetCartQuantitySchema, SlugSchema } from '@alva/contracts';
+import { AddCartLineSchema, CART_COOKIE_NAME, CartViewSchema, CartViewV2Schema, CatalogQuerySchema, CatalogResponseSchema, CheckoutHandoffSchema, CheckoutRequestSchema, CreateCartSchema, NewsletterRequestSchema, ProductSchema, RecoverFixtureCartSchema, SetCartQuantitySchema, SlugSchema } from '@alva/contracts';
 import { callCatalogApi } from './catalog-api';
 import { loadWebConfig } from './config';
 import { callApi, requestBody, RequestBodyError, unavailable } from './transport';
@@ -33,7 +33,8 @@ function cartCookie(request: Request): string | undefined | null {
 export async function mutate(request: Request, operation: keyof typeof mutationSchemas, lineRef?: string) {
   try {
     const config = loadWebConfig();
-    if (config.ALVA_COMMERCE_MODE === 'shopify-preview') return unavailable();
+    const shopifyTest = config.ALVA_COMMERCE_MODE === 'shopify-test';
+    if (config.ALVA_COMMERCE_MODE === 'shopify-preview' || (shopifyTest && (operation === 'recoverCart' || operation === 'newsletter'))) return unavailable();
     if (request.headers.get('origin') !== config.ALVA_PUBLIC_ORIGIN || (request.headers.has('sec-fetch-site') && request.headers.get('sec-fetch-site') !== 'same-origin') || request.headers.get('content-type')?.split(';')[0]?.trim() !== 'application/json') return unavailable(403, 'forbidden');
     if (request.method !== (operation === 'quantity' ? 'PUT' : 'POST')) return unavailable(400, 'invalid_request');
     if (operation === 'quantity' && (!lineRef || !/^[A-Za-z0-9_-]{1,160}$/.test(lineRef))) return unavailable(400, 'invalid_request');
@@ -43,13 +44,21 @@ export async function mutate(request: Request, operation: keyof typeof mutationS
     if (!parsed.success) return unavailable(400, 'invalid_request');
     const paths = { cart: '/internal/v1/cart', addLine: '/internal/v1/cart/lines', quantity: `/internal/v1/cart/lines/${encodeURIComponent(lineRef ?? '')}`, recoverCart: '/internal/v1/cart/recovery', checkout: '/internal/v1/checkout', newsletter: '/internal/v1/newsletter' } as const;
     const isCart = operation === 'cart' || operation === 'addLine' || operation === 'quantity' || operation === 'recoverCart';
-    const cartVersion = isCart ? requestedCartVersion(request) : null;
-    if (isCart && !cartVersion) return unavailable(400, 'invalid_request');
-    const cookie = isCart ? cartCookie(request) : undefined;
+    const needsCartVersion = isCart || (shopifyTest && operation === 'checkout');
+    const cartVersion = needsCartVersion ? requestedCartVersion(request) : null;
+    if (needsCartVersion && (cartVersion !== 'v2' && shopifyTest || !cartVersion)) return unavailable(400, 'invalid_request');
+    const needsCartCookie = isCart || (shopifyTest && operation === 'checkout');
+    const cookie = needsCartCookie ? cartCookie(request) : undefined;
     if (cookie === null) return unavailable(409, 'cart_invalid');
-    const cartCookieAction = operation === 'cart' ? 'issue' : operation === 'recoverCart' ? 'expire' : undefined;
+    const cartCookieAction = operation === 'cart' || (shopifyTest && (operation === 'addLine' || operation === 'quantity'))
+      ? 'issue' : operation === 'recoverCart' ? 'expire' : undefined;
     const cartSchema = cartVersion === 'v2' ? CartViewV2Schema : CartViewSchema;
-    return await callApi(config, { path: paths[operation], method: operation === 'quantity' ? 'PUT' : 'POST', readScope: false, body: parsed.data, cartCookie: cookie, schema: isCart ? cartSchema : undefined, cartCookieAction, cartVersion: cartVersion ?? undefined });
+    return await callApi(config, {
+      path: paths[operation], method: operation === 'quantity' ? 'PUT' : 'POST', readScope: false,
+      body: parsed.data, cartCookie: cookie, schema: isCart ? cartSchema : operation === 'checkout' && shopifyTest ? CheckoutHandoffSchema : undefined,
+      cartCookieAction, cartVersion: cartVersion ?? undefined,
+      catalogHeaders: shopifyTest ? request.headers : undefined,
+    });
   } catch { return unavailable(); }
 }
 export async function readCart(request: Request) {
@@ -62,13 +71,22 @@ export async function readCart(request: Request) {
     const cookie = cartCookie(request);
     if (cookie === null) return unavailable(409, 'cart_invalid');
     const schema = cartVersion === 'v2' ? CartViewV2Schema : CartViewSchema;
-    return await callApi(config, { path: '/internal/v1/cart', method: 'GET', readScope: false, cartCookie: cookie, schema, cartVersion });
+    return await callApi(config, {
+      path: '/internal/v1/cart', method: 'GET', readScope: false, cartCookie: cookie, schema, cartVersion,
+      catalogHeaders: config.ALVA_COMMERCE_MODE === 'shopify-test' ? request.headers : undefined,
+    });
   } catch { return unavailable(); }
 }
-export async function readContinuation() {
+export async function readContinuation(request: Request) {
   try {
     const config = loadWebConfig();
     if (config.ALVA_COMMERCE_MODE === 'shopify-preview') return unavailable();
-    return await callApi(config, { path: '/internal/v1/checkout/continuation', method: 'GET', readScope: false });
+    const cookie = config.ALVA_COMMERCE_MODE === 'shopify-test' ? cartCookie(request) : undefined;
+    if (cookie === null) return unavailable(409, 'cart_invalid');
+    return await callApi(config, {
+      path: '/internal/v1/checkout/continuation', method: 'GET', readScope: false,
+      schema: config.ALVA_COMMERCE_MODE === 'shopify-test' ? CheckoutHandoffSchema : undefined,
+      cartCookie: cookie, catalogHeaders: config.ALVA_COMMERCE_MODE === 'shopify-test' ? request.headers : undefined,
+    });
   } catch { return unavailable(); }
 }

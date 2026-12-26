@@ -53,15 +53,17 @@ export async function callApi(config: WebConfig, input: {
   // Paths originate only from explicit route mappings, never arbitrary browser URLs.
   const headers = new Headers({ authorization: `Bearer ${input.readScope ? config.ALVA_SERVICE_READ_TOKEN : config.ALVA_SERVICE_OPERATIONS_TOKEN}`, accept: 'application/json', 'x-alva-contract-version': 'v1' });
   const shopifyPreview = config.ALVA_COMMERCE_MODE === 'shopify-preview';
-  if (shopifyPreview) {
-    if (input.method !== 'GET' || !input.readScope || !input.schema || input.body !== undefined
-      || input.cartCookie !== undefined || input.cartCookieAction || input.cartVersion) return unavailable();
+  const shopifyTest = config.ALVA_COMMERCE_MODE === 'shopify-test';
+  if (shopifyPreview || shopifyTest) {
+    if (shopifyPreview && (input.method !== 'GET' || !input.readScope || !input.schema || input.body !== undefined
+      || input.cartCookie !== undefined || input.cartCookieAction || input.cartVersion)) return unavailable();
     if (input.catalogHeaders?.get('host') !== new URL(config.ALVA_PUBLIC_ORIGIN).host) return unavailable();
     // Direct Vercel ingress supplies this value. Only the validated IP crosses the service boundary.
     const buyerIp = input.catalogHeaders.get('x-vercel-forwarded-for');
     if (!buyerIp || buyerIp.includes('%') || !isIP(buyerIp)) return unavailable();
     headers.set('x-alva-buyer-ip', buyerIp);
-    headers.set('x-alva-catalog-mode', 'shopify-preview');
+    if (shopifyPreview) headers.set('x-alva-catalog-mode', 'shopify-preview');
+    if (shopifyTest) headers.set('x-alva-commerce-mode', 'shopify-test');
     headers.set('x-alva-origin', config.ALVA_PUBLIC_ORIGIN);
   }
   if (input.cartCookie !== undefined) headers.set('cookie', input.cartCookie);
@@ -71,9 +73,9 @@ export async function callApi(config: WebConfig, input: {
     const response = await fetch(new URL(input.path, config.ALVA_API_URL), { method: input.method, headers, body: input.body === undefined ? undefined : JSON.stringify(input.body), redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(12000) });
     if (!response.headers.get('content-type')?.startsWith('application/json')) return unavailable();
     const json: unknown = JSON.parse(await limitedText(response.body, 1048576));
-    if (input.readScope && (response.status === 200 || (shopifyPreview && response.status === 404))) {
+    if (input.readScope && (response.status === 200 || ((shopifyPreview || shopifyTest) && response.status === 404))) {
       const catalogMode = response.headers.get('x-alva-catalog-mode');
-      if (shopifyPreview ? catalogMode !== 'shopify-preview' : catalogMode !== null && catalogMode !== 'fixture') return unavailable();
+      if (shopifyPreview ? catalogMode !== 'shopify-preview' : shopifyTest ? catalogMode !== 'shopify-test' : catalogMode !== null && catalogMode !== 'fixture') return unavailable();
     }
     if (response.status === 200 && input.schema) {
       const parsed = input.schema.safeParse(json); if (!parsed.success) return unavailable();
