@@ -109,6 +109,7 @@ export const CartViewV2Schema = z.object({
   return units === cart.units;
 }, 'Invalid cart line identity or quantities');
 export const CheckoutRequestSchema = z.object({ reviewToken: ReviewTokenSchema }).strict();
+export const CheckoutHandoffSchema = z.object({ checkoutUrl: z.url({ protocol: /^https$/ }) }).strict();
 export const NewsletterRequestSchema = z.object({ email: z.email().max(254), policyReference: z.string().min(1).max(160) }).strict();
 export type Product = z.infer<typeof ProductSchema>;
 export type CatalogQuery = z.infer<typeof CatalogQuerySchema>;

@@ -17,7 +17,7 @@ function canRestoreFocus(element: HTMLElement | null) {
   return width > 0 && height > 0;
 }
 
-export function StorefrontShell({ children, catalogPreview }: { children: ReactNode; catalogPreview: boolean }) {
+export function StorefrontShell({ children, catalogPreview, shopifyTest }: { children: ReactNode; catalogPreview: boolean; shopifyTest: boolean }) {
   const pathname = usePathname();
   const [requestedSlug, setRequestedSlug] = useState<string | null>(null);
   const [product, setProduct] = useState<Product | null>(null);
@@ -146,7 +146,7 @@ export function StorefrontShell({ children, catalogPreview }: { children: ReactN
     return () => { active = false; };
   }, [pathname, routeSlug, requestedSlug, productRetry]);
   const context = useMemo(() => ({ activeOverlay: bagOpen ? 'bag' as const : activeOverlay, openProduct, openBag, toggleMenu, closeMenu }), [activeOverlay, bagOpen, openProduct, openBag, toggleMenu, closeMenu]);
-  return <ShopStateProvider catalogPreview={catalogPreview}><OverlayContext.Provider value={context}>
+  return <ShopStateProvider catalogPreview={catalogPreview} shopifyTest={shopifyTest}><OverlayContext.Provider value={context}>
     <div id="site-background" data-product-overlay={activeOverlay === 'product' ? 'open' : undefined} inert={activeOverlay === 'product' || bagOpen}><a className="skip-link" href="#main-content">Pular para o conteúdo</a><SiteHeader/>{children}<SiteFooter/></div>
     {activeOverlay === 'product' && requestedSlug === routeSlug && routeSlug && <ProductOverlay key={routeSlug} product={product} error={productLoadError} suspended={bagOpen} onRetry={() => setProductRetry(count => count + 1)}/>}
     {bagOpen && <BagDrawer onClose={closeBag} added={bagAdded}/>}

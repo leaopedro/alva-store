@@ -211,7 +211,7 @@ describe('Shopify Preview catalog provenance', () => {
       expect((await mutate(request, operation, 'synthetic-line')).status).toBe(503);
     }
     expect((await readCart(new Request(`${origin}/api/cart`, { headers: provenance }))).status).toBe(503);
-    expect((await readContinuation()).status).toBe(503);
+    expect((await readContinuation(new Request(`${origin}/api/checkout/continuation`, { headers: provenance }))).status).toBe(503);
     expect(fetchApi).not.toHaveBeenCalled();
   });
 });

@@ -90,7 +90,7 @@ describe('Shopify read-only Preview startup', () => {
     { RAILWAY_ENVIRONMENT_NAME: 'production' },
     { RAILWAY_SERVICE_NAME: 'alva-api' },
   ])('rejects Preview outside the authorized Railway staging service %j', override => {
-    expect(() => loadConfig({ ...values, ...override })).toThrow('Shopify catalog preview requires the authorized Railway staging service.');
+    expect(() => loadConfig({ ...values, ...override })).toThrow('Shopify Preview modes require the authorized Railway staging service.');
   });
 
   it.each([

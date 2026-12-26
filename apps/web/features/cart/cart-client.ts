@@ -1,4 +1,4 @@
-import { CartViewV2Schema, ErrorResponseSchema, type ApiError, type CartViewV2, type Product } from '@alva/contracts';
+import { CartViewV2Schema, CheckoutHandoffSchema, ErrorResponseSchema, type ApiError, type CartViewV2, type Product } from '@alva/contracts';
 import { CART_STATE_KEY, readCartState, writeCartState, type CartIntent, type CartState } from './cart-storage';
 
 const LOCK_NAME = 'alva-cart';
@@ -280,6 +280,47 @@ export class CartClient {
 
   setQuantity(view: CartViewV2, lineRef: string, quantity: number) {
     return this.mutate({ kind: 'quantity', view, lineRef, quantity });
+  }
+
+  async checkout() {
+    return this.withLock(async () => {
+      const state = this.state();
+      if (state?.intent) {
+        this.update({ pending: true, pendingIntentId: state.intent.id, issue: 'unconfirmed' });
+        return false;
+      }
+      const read = await requestCart();
+      if (this.state()?.generation !== state?.generation) {
+        this.update({ issue: 'cart_conflict' });
+        return false;
+      }
+      await this.handleRead(read, state);
+      if (!read.ok || read.cart.context === null || !read.cart.lines.length || read.cart.requiresReview || read.cart.lines.some(line => !line.valid)) {
+        this.update({ issue: read.ok ? 'cart_locked' : read.issue });
+        return false;
+      }
+      try {
+        const response = await fetch('/api/checkout', {
+          method: 'POST', credentials: 'same-origin', cache: 'no-store',
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+          headers: { 'Content-Type': 'application/json', 'X-Alva-Cart-Version': 'v2' },
+          body: JSON.stringify({ reviewToken: read.cart.reviewToken }),
+        });
+        const payload: unknown = await response.json();
+        if (response.status === 200) {
+          const handoff = CheckoutHandoffSchema.safeParse(payload);
+          if (handoff.success) {
+            window.location.assign(handoff.data.checkoutUrl);
+            return true;
+          }
+        }
+        const error = ErrorResponseSchema.safeParse(payload);
+        this.update({ issue: error.success ? error.data.error.code : 'unavailable' });
+      } catch {
+        this.update({ issue: 'unavailable' });
+      }
+      return false;
+    });
   }
 
   private async withLock(task: () => Promise<boolean>) {

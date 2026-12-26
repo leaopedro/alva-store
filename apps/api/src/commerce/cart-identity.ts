@@ -8,9 +8,12 @@ const cookieLifetime = 24 * 60 * 60;
 const reviewLifetime = 5 * 60;
 const version = 'alva-fixture-cart-v1';
 const header = { typ: 'alva-cart+jwt', alg: 'dir', enc: 'A256GCM' } as const;
-const claims = z.object({ sub: z.uuid(), context: ContextSchema, exp: z.number().int().positive() });
+const claims = z.object({
+  sub: z.string().min(1).max(2048), context: ContextSchema, exp: z.number().int().positive(),
+  revision: z.number().int().nonnegative().optional(), lastIntentId: z.uuid().nullable().optional(),
+});
 
-export type CartIdentity = { id: string; context: string; expiresAt: number };
+export type CartIdentity = { id: string; context: string; expiresAt: number; revision?: number; lastIntentId?: string | null };
 type Snapshot = Pick<CartView, 'revision' | 'lines' | 'subtotal' | 'units' | 'requiresReview'>
   | Pick<CartViewV2, 'revision' | 'lastIntentId' | 'lines' | 'cost' | 'units' | 'requiresReview'>;
 const nowSeconds = () => Math.floor(Date.now() / 1000);
@@ -40,7 +43,11 @@ export function cartIdentity(config: ApiConfig) {
   return {
     expiry: () => nowSeconds() + cookieLifetime,
     async issue(identity: CartIdentity) {
-      const envelope = await new EncryptJWT({ context: identity.context })
+      const envelope = await new EncryptJWT({
+        context: identity.context,
+        ...(identity.revision === undefined ? {} : { revision: identity.revision }),
+        ...(identity.lastIntentId === undefined ? {} : { lastIntentId: identity.lastIntentId }),
+      })
         .setProtectedHeader(header).setIssuer(version).setAudience(scope)
         .setSubject(identity.id).setExpirationTime(identity.expiresAt).encrypt(cookieKey);
       return `${CART_COOKIE_NAME}=${envelope}; Path=/; Max-Age=${cookieLifetime}; Secure; HttpOnly; SameSite=Lax`;
@@ -60,8 +67,12 @@ export function cartIdentity(config: ApiConfig) {
         });
         const result = claims.safeParse(payload);
         if (protectedHeader.typ !== header.typ || !result.success) return 'invalid';
-        const { sub, context, exp } = result.data;
-        return { id: sub, context, expiresAt: exp };
+        const { sub, context, exp, revision, lastIntentId } = result.data;
+        return {
+          id: sub, context, expiresAt: exp,
+          ...(revision === undefined ? {} : { revision }),
+          ...(lastIntentId === undefined ? {} : { lastIntentId }),
+        };
       } catch {
         return 'invalid';
       }
