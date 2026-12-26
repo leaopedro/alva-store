@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { CartViewSchema, type AddCartLine, type ApiError, type CartView, type CreateCart, type Product, type SetCartQuantity } from '@alva/contracts';
+import { CartViewSchema, CartViewV2Schema, type AddCartLine, type ApiError, type CartView, type CartViewV2, type CreateCart, type Product, type SetCartQuantity } from '@alva/contracts';
 import type { ApiConfig } from '../config.js';
 import type { CommerceAdapter } from './adapter.js';
 import { cartIdentity, type CartIdentity } from './cart-identity.js';
@@ -35,6 +35,12 @@ function money(minor: bigint) {
 
 const emptyCart: CartView = {
   context: null, revision: 0, lastIntentId: null, lines: [], subtotal: money(0n), units: 0, requiresReview: false, reviewToken: null,
+};
+const emptyCartV2: CartViewV2 = {
+  context: null, revision: 0, lastIntentId: null, lines: [],
+  cost: { checkoutChargeAmount: money(0n), subtotalAmount: { amount: money(0n), estimated: false }, totalAmount: { amount: money(0n), estimated: false } },
+  discountApplications: [], discountCodes: [], appliedGiftCards: [],
+  units: 0, requiresReview: false, reviewToken: null,
 };
 
 function lineFor(item: FixtureVariant, quantity: number, lineRef: string): CartLine {
@@ -105,15 +111,37 @@ export function createFixtureCarts(config: ApiConfig, commerce: CommerceAdapter)
     return cart;
   }
 
-  function view(cart: StoredCart, variants: VariantIndex) {
+  function view(cart: StoredCart, variants: VariantIndex, cartVersion: 'v1' | 'v2' = 'v1') {
     const current = snapshot(cart, variants);
-    return CartViewSchema.parse({
+    if (cartVersion === 'v1') return CartViewSchema.parse({
       context: cart.context, lastIntentId: cart.lastIntentId, ...current,
       locked: commerce.fixtureCartLocked, reviewToken: identity.review(cart, current),
     });
+    const v2Snapshot = {
+      revision: current.revision,
+      lastIntentId: cart.lastIntentId,
+      lines: current.lines.map(line => ({
+        lineRef: line.lineRef, canUpdateQuantity: line.editable, canRemove: line.editable,
+        editRestriction: line.editRestriction, variantId: line.variantId, productId: line.productId,
+        name: line.name, optionsLabel: line.optionsLabel, image: line.image, quantity: line.quantity,
+        cost: { amountPerQuantity: line.unitPrice, subtotalAmount: line.lineTotal, totalAmount: line.lineTotal },
+        discountAllocations: [], valid: line.valid,
+      })),
+      cost: {
+        checkoutChargeAmount: current.subtotal,
+        subtotalAmount: { amount: current.subtotal, estimated: false },
+        totalAmount: { amount: current.subtotal, estimated: false },
+      },
+      discountApplications: [], discountCodes: [], appliedGiftCards: [],
+      units: current.units, requiresReview: current.requiresReview,
+    };
+    return CartViewV2Schema.parse({
+      context: cart.context, ...v2Snapshot,
+      locked: commerce.fixtureCartLocked, reviewToken: identity.review(cart, v2Snapshot, 'v2'),
+    });
   }
 
-  async function update(cookie: string | undefined, target: AddCartLine | SetCartQuantity, change: (cart: StoredCart, variants: VariantIndex) => CartLine[]) {
+  async function update(cookie: string | undefined, target: AddCartLine | SetCartQuantity, change: (cart: StoredCart, variants: VariantIndex) => CartLine[], cartVersion: 'v1' | 'v2' = 'v1') {
     const credential = await readIdentity(cookie);
     findCart(credential);
     if (credential?.context !== target.context) throw new FixtureCartError('cart_conflict');
@@ -122,22 +150,43 @@ export function createFixtureCarts(config: ApiConfig, commerce: CommerceAdapter)
     // All asynchronous work has finished. Compare the latest snapshot and
     // publish its replacement in one turn, so a late retry cannot overwrite it.
     const cart = findCart(credential);
-    if (!identity.matchesReview(target.reviewToken, cart, snapshot(cart, variants))) throw new FixtureCartError('cart_conflict');
+    const reviewView = cartVersion === 'v1' ? snapshot(cart, variants) : (() => {
+      const current = snapshot(cart, variants);
+      return {
+        revision: current.revision,
+        lastIntentId: cart.lastIntentId,
+        lines: current.lines.map(line => ({
+          lineRef: line.lineRef, canUpdateQuantity: line.editable, canRemove: line.editable,
+          editRestriction: line.editRestriction, variantId: line.variantId, productId: line.productId,
+          name: line.name, optionsLabel: line.optionsLabel, image: line.image, quantity: line.quantity,
+          cost: { amountPerQuantity: line.unitPrice, subtotalAmount: line.lineTotal, totalAmount: line.lineTotal },
+          discountAllocations: [], valid: line.valid,
+        })),
+        cost: {
+          checkoutChargeAmount: current.subtotal,
+          subtotalAmount: { amount: current.subtotal, estimated: false },
+          totalAmount: { amount: current.subtotal, estimated: false },
+        },
+        discountApplications: [], discountCodes: [], appliedGiftCards: [],
+        units: current.units, requiresReview: current.requiresReview,
+      };
+    })();
+    if (!identity.matchesReview(target.reviewToken, cart, reviewView, cartVersion)) throw new FixtureCartError('cart_conflict');
     const next = { ...cart, revision: cart.revision + 1, lastIntentId: target.intentId ?? null, lines: change(cart, variants) };
-    const result = view(next, variants);
+    const result = view(next, variants, cartVersion);
     carts.set(next.id, next);
     return result;
   }
 
   return {
-    async read(cookie?: string) {
+    async read(cookie?: string, cartVersion: 'v1' | 'v2' = 'v1') {
       const credential = await readIdentity(cookie);
-      if (!credential) return emptyCart;
+      if (!credential) return cartVersion === 'v1' ? emptyCart : emptyCartV2;
       findCart(credential);
       const variants = await catalogVariants();
-      return view(findCart(credential), variants);
+      return view(findCart(credential), variants, cartVersion);
     },
-    async create(cookie: string | undefined, target: CreateCart) {
+    async create(cookie: string | undefined, target: CreateCart, cartVersion: 'v1' | 'v2' = 'v1') {
       const existing = await readIdentity(cookie);
       if (existing) {
         findCart(existing);
@@ -148,7 +197,7 @@ export function createFixtureCarts(config: ApiConfig, commerce: CommerceAdapter)
         id: randomUUID(), context: target.context, expiresAt: identity.expiry(),
         revision: 1, lastIntentId: target.intentId ?? null, lines: addLine(variants, target, []),
       };
-      const result = view(cart, variants);
+      const result = view(cart, variants, cartVersion);
       const setCookie = await identity.issue(cart);
       if (carts.size >= MAX_CARTS) {
         for (const [id, stored] of carts) if (stored.expiresAt * 1000 <= Date.now()) carts.delete(id);
@@ -157,7 +206,8 @@ export function createFixtureCarts(config: ApiConfig, commerce: CommerceAdapter)
       carts.set(cart.id, cart);
       return { result, setCookie };
     },
-    async discardStaleSession(cookie?: string) {
+    async discardStaleSession(cookie?: string, cartVersion: 'v1' | 'v2' = 'v1') {
+      const empty = cartVersion === 'v1' ? emptyCart : emptyCartV2;
       const credential = await identity.read(cookie);
       if (credential === null) throw new FixtureCartError('cart_conflict');
       if (credential !== 'invalid') {
@@ -167,16 +217,16 @@ export function createFixtureCarts(config: ApiConfig, commerce: CommerceAdapter)
           findCart(credential);
         } catch (error) {
           if (!(error instanceof FixtureCartError)) throw error;
-          return { result: emptyCart, setCookie: identity.expire() };
+          return { result: empty, setCookie: identity.expire() };
         }
         throw new FixtureCartError('cart_conflict');
       }
-      return { result: emptyCart, setCookie: identity.expire() };
+      return { result: empty, setCookie: identity.expire() };
     },
-    add(cookie: string | undefined, target: AddCartLine) {
-      return update(cookie, target, (cart, variants) => addLine(variants, target, cart.lines));
+    add(cookie: string | undefined, target: AddCartLine, cartVersion: 'v1' | 'v2' = 'v1') {
+      return update(cookie, target, (cart, variants) => addLine(variants, target, cart.lines), cartVersion);
     },
-    setQuantity(cookie: string | undefined, lineRef: string, target: SetCartQuantity) {
+    setQuantity(cookie: string | undefined, lineRef: string, target: SetCartQuantity, cartVersion: 'v1' | 'v2' = 'v1') {
       return update(cookie, target, (cart, variants) => {
         const line = cart.lines.find(current => current.lineRef === lineRef);
         if (!line || !line.editable) throw new FixtureCartError('cart_conflict');
@@ -184,7 +234,7 @@ export function createFixtureCarts(config: ApiConfig, commerce: CommerceAdapter)
         const item = variants.get(line.variantId);
         if (target.quantity > line.quantity && item?.variant.availability !== 'available') throw new FixtureCartError('invalid_variant');
         return cart.lines.map(current => current === line ? updatedLine(line, item, target.quantity) : current);
-      });
+      }, cartVersion);
     },
   };
 }

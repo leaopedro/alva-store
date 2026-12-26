@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { z } from 'zod';
 
 /** Storefront API documents and response schemas. This module does not perform I/O. */
@@ -56,13 +57,29 @@ const ProductVariant = z.object({
   compareAtPrice: ShopifyMoneyV2Schema.nullable(),
   image: Image.nullable(),
 });
+const DetailImage = Image.extend({
+  url: z.string(),
+  width: z.number().nullish(),
+  height: z.number().nullish(),
+});
+const DetailProductId = z.string().regex(/^gid:\/\/shopify\/Product\/[^/?#\s]+$/);
+const DetailVariant = ProductVariant.extend({
+  id: z.string().regex(/^gid:\/\/shopify\/ProductVariant\/[^/?#\s]+$/),
+  image: DetailImage.nullable(),
+  product: z.object({ id: DetailProductId }),
+});
 const DetailProduct = CatalogProduct.extend({
+  id: DetailProductId,
+  featuredImage: DetailImage.nullable(),
   description: z.string(),
   tags: z.array(z.string()),
   requiresSellingPlan: z.boolean(),
-  images: connection(Image),
-  variants: connection(ProductVariant),
+  images: connection(DetailImage),
+  variants: connection(DetailVariant).extend({
+    pageInfo: PageInfo.safeExtend({ hasPreviousPage: z.boolean() }),
+  }),
 });
+export type ShopifyProductDetail = z.infer<typeof DetailProduct>;
 
 const pageInfoFields = 'hasNextPage endCursor';
 const imageFields = 'url altText width height';
@@ -169,8 +186,9 @@ export const SHOPIFY_CATALOG_OPERATIONS = {
               price { ${moneyFields} }
               compareAtPrice { ${moneyFields} }
               image { ${imageFields} }
+              product { id }
             }
-            pageInfo { ${pageInfoFields} }
+            pageInfo { ${pageInfoFields} hasPreviousPage }
           }
         }
       }
@@ -183,12 +201,27 @@ export const SHOPIFY_CATALOG_OPERATIONS = {
 // Preserve the full Cart ID, including its secret key. Only the server may consume it.
 const CartCapability = OpaqueId.brand<'ShopifyCartCapability'>();
 const HttpsUrl = z.url({ protocol: /^https$/ });
-// This validates URL syntax only. A future live redirect must separately verify the
-// configured Shopify checkout host before treating the URL as a capability.
+const CheckoutHostname = z.hostname().refine(hostname =>
+  hostname.includes('.') && !hostname.endsWith('.') && isIP(hostname) === 0,
+);
+// This validates URL syntax only. Use the configured-host check before handoff.
 const CheckoutUrl = z.string().refine(value => {
   const url = HttpsUrl.safeParse(value);
   return url.success && url.data === value;
 });
+
+/** Validate against Railway's account-qualified hostname and preserve the provider URL verbatim. */
+export function validateShopifyCheckoutUrl(value: string, configuredHostname: string | undefined): string | null {
+  const configured = CheckoutHostname.safeParse(configuredHostname);
+  if (!configured.success || /[^\x21-\x7E]|\\/.test(value) || !CheckoutUrl.safeParse(value).success) return null;
+
+  const hostname = configured.data.toLowerCase();
+  const authority = /^https:\/\/([^/?#]+)/i.exec(value)?.[1]?.toLowerCase();
+  // Raw authority matching rejects credentials and alternate spellings the URL parser normalizes.
+  if (authority !== hostname && authority !== `${hostname}:443`) return null;
+  return new URL(value).hostname === hostname ? value : null;
+}
+
 const DiscountApplication = z.object({
   __typename: z.string(),
   allocationMethod: z.string(),
@@ -236,7 +269,7 @@ const CartLine = z.discriminatedUnion('__typename', [
   // Grouped merchandise is outside ALVA's ordinary fixed-set model.
   BaseCartLine.extend({ __typename: z.literal('ComponentizableCartLine') }),
 ]);
-const CartSnapshot = z.object({
+export const ShopifyCartSnapshotSchema = z.object({
   id: CartCapability,
   totalQuantity: z.number().int().nonnegative(),
   cost: z.object({
@@ -248,12 +281,16 @@ const CartSnapshot = z.object({
   }),
   discountApplications: z.array(DiscountApplication),
   discountCodes: z.array(z.object({ code: z.string(), applicable: z.boolean() })),
-  appliedGiftCards: z.array(z.object({ presentmentAmountUsed: ShopifyMoneyV2Schema })),
+  appliedGiftCards: z.array(z.object({
+    lastCharacters: z.string().max(16), amountUsed: ShopifyMoneyV2Schema, balance: ShopifyMoneyV2Schema,
+    presentmentAmountUsed: ShopifyMoneyV2Schema,
+  })),
   lines: connection(CartLine),
 });
+export type ShopifyCartSnapshot = z.infer<typeof ShopifyCartSnapshotSchema>;
 // Preserve Shopify's costs and permissions without imposing ALVA CartView's arithmetic or edit flag.
 const CartMutationPayload = z.object({
-  cart: CartSnapshot.nullable(),
+  cart: ShopifyCartSnapshotSchema.nullable(),
   userErrors: z.array(z.object({ code: z.string().nullable(), field: z.array(z.string()).nullable(), message: z.string() })),
   warnings: z.array(z.object({ code: z.string(), message: z.string(), target: OpaqueId })),
 }).nullable();
@@ -284,7 +321,12 @@ const cartFragments = `
     }
     discountApplications { ...AlvaCartDiscountApplication }
     discountCodes { code applicable }
-    appliedGiftCards { presentmentAmountUsed { ${moneyFields} } }
+      appliedGiftCards {
+        lastCharacters
+        amountUsed { ${moneyFields} }
+        balance { ${moneyFields} }
+        presentmentAmountUsed { ${moneyFields} }
+      }
   }
 
   fragment AlvaCartLineValues on BaseCartLine {
@@ -347,7 +389,7 @@ export const SHOPIFY_CART_OPERATIONS = {
       }
       ${cartFragments}
     `,
-    dataSchema: z.object({ cart: CartSnapshot.nullable() }),
+    dataSchema: z.object({ cart: ShopifyCartSnapshotSchema.nullable() }),
   },
   create: {
     document: `

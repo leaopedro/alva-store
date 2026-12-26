@@ -13,7 +13,7 @@ import { categoryLabels, formatPrice, permittedCatalogMedia } from '../catalog/p
 import styles from './product-detail.module.css';
 
 export function ProductDetail({ product }: { product: Product }) {
-  const { bag, cart } = useShopState();
+  const { bag, cart, catalogPreview } = useShopState();
   const { openBag } = useOverlayManager();
   const mounted = useRef(false);
   const demoNoticeId = useId();
@@ -22,7 +22,7 @@ export function ProductDetail({ product }: { product: Product }) {
   const image = product.images.find(candidate => permittedCatalogMedia(candidate.url));
   const selectedVariant = product.variants.find(variant => variant.id === selected && variant.availability === 'available');
   const labels = [...new Set(product.variants.flatMap(variant => variant.options.map(option => option.name)))];
-  const optionText = (variant: Product['variants'][number]) => variant.options.map(option => option.value).join(' · ');
+  const optionText = (variant: Product['variants'][number]) => variant.options.map(option => option.value).join(' · ') || 'Único';
   const blocked = bagEditingBlocked(bag);
   const showIssue = bag.issue && (attempted || blocked);
 
@@ -32,7 +32,7 @@ export function ProductDetail({ product }: { product: Product }) {
   }, []);
 
   async function addToBag(event: MouseEvent<HTMLButtonElement>) {
-    if (!selectedVariant) return;
+    if (!selectedVariant || catalogPreview) return;
     const trigger = event.currentTarget;
     setAttempted(true);
     if (await cart.add(selectedVariant) && mounted.current) openBag(trigger, true);
@@ -52,7 +52,7 @@ export function ProductDetail({ product }: { product: Product }) {
           return <button key={variant.id} type="button" className={styles.option} aria-pressed={selected === variant.id} disabled={!available} onClick={() => setSelected(variant.id)}>{optionText(variant)}{!available ? ' · indisponível' : ''}</button>;
         })}</div>
         <p className={styles.availability} role="status">{product.variants.every(variant => variant.availability === 'unavailable') ? 'Produto indisponível no momento.' : selected && !selectedVariant ? 'Esta opção está indisponível. Escolha outra opção.' : !selected ? 'Escolha uma opção disponível para continuar.' : 'Opção disponível.'}</p>
-        <div className={styles.actions}><button className={`${controls.button} ${controls.primary}`} type="button" disabled={!selectedVariant || blocked} aria-describedby={demoNoticeId} onClick={addToBag}>{storefrontBrand.copy.productAddToBagLabel}</button><FavoriteButton productId={product.id} productName={product.name} className={`${controls.button} ${controls.secondary} ${styles.favorite}`}/></div>
+        <div className={styles.actions}><button className={`${controls.button} ${controls.primary}`} type="button" disabled={!selectedVariant || blocked || catalogPreview} aria-describedby={demoNoticeId} onClick={addToBag}>{storefrontBrand.copy.productAddToBagLabel}</button><FavoriteButton productId={product.id} productName={product.name} className={`${controls.button} ${controls.secondary} ${styles.favorite}`}/></div>
         {attempted && bag.working && <p role="status" className={styles.bagStatus}>Atualizando sua sacola…</p>}
         {showIssue && bag.issue && !bag.working && <div className={styles.bagStatus}>
           <p role="alert">{bagIssueMessage(bag.issue)}</p>
@@ -60,7 +60,7 @@ export function ProductDetail({ product }: { product: Product }) {
             ? <button type="button" onClick={() => window.location.reload()}>Recarregar produto</button>
             : <button type="button" onClick={event => openBag(event.currentTarget)}>Revisar sacola</button>}
         </div>}
-        <p className={styles.demo} id={demoNoticeId}>{storefrontBrand.copy.productDemoNotice}</p>
+        <p className={styles.demo} id={demoNoticeId}>{catalogPreview ? storefrontBrand.copy.catalogPreviewNotice : storefrontBrand.copy.productDemoNotice}</p>
       </section>
     </div>
   </main>;

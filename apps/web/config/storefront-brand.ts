@@ -59,6 +59,7 @@ export const storefrontBrand = {
     newsletterDescription: 'Receba novidades e avisos de novas coleções.',
     demoNotice: 'Loja de teste · Produtos e preços ilustrativos',
     catalogDemoNotice: 'Ambiente de demonstração. Produtos e preços ilustrativos.',
+    catalogPreviewNotice: 'Prévia do catálogo Shopify. Sacola e compras indisponíveis neste ambiente.',
     searchDemoNotice: 'Produtos e preços ilustrativos.',
     productAddToBagLabel: 'Adicionar à sacola',
     bagDemoNotice: 'Sacola de demonstração. Produtos e preços ilustrativos. Nenhum pagamento será cobrado.',

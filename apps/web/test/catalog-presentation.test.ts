@@ -5,6 +5,8 @@ import type { Product } from '@alva/contracts';
 import { catalogHref, isCanonicalQuery, normalizeCatalogQuery } from '../features/catalog/query';
 import { formatPrice, permittedCatalogMedia, productPrice, validSwatch } from '../features/catalog/presentation';
 import { ProductCard } from '../features/catalog/product-card';
+import { ProductDetail } from '../features/product/product-detail';
+import { BagPageContent } from '../features/cart/bag';
 import { ShopStateProvider } from '../ui/shop-state';
 
 function product(): Product {
@@ -50,5 +52,20 @@ describe('catalog URLs and presentation boundary', () => {
     expect(html).toContain('Imagem indisponível.');
     expect(html).toContain('background-color:#D75C2F');
     expect(validSwatch('red;background:url(x)')).toBe(false);
+  });
+  it('presents the Shopify preview price while disabling purchase and fixture cart controls', () => {
+    const detail = renderToStaticMarkup(createElement(ShopStateProvider, {
+      catalogPreview: true, children: createElement(ProductDetail, { product: product() }),
+    }));
+    expect(detail).toContain('R$ 89,90');
+    expect(detail).toMatch(/<button[^>]*\bdisabled=""[^>]*>Adicionar à sacola<\/button>/);
+    expect(detail).toContain('Prévia do catálogo Shopify');
+    expect(detail).not.toContain('Produtos e preços ilustrativos');
+
+    const bag = renderToStaticMarkup(createElement(ShopStateProvider, {
+      catalogPreview: true, children: createElement(BagPageContent),
+    }));
+    expect(bag).toContain('Sacola e compras indisponíveis');
+    expect(bag).not.toContain('Finalizar compra');
   });
 });

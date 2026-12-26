@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { CART_COOKIE_NAME, CartViewSchema } from '@alva/contracts';
+import { CART_COOKIE_NAME, CartViewSchema, CartViewV2Schema } from '@alva/contracts';
 import { EncryptJWT, jwtDecrypt } from 'jose';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
@@ -45,6 +45,42 @@ afterEach(async () => {
 });
 
 describe('fixture cart API', () => {
+  it('negotiates cart v2 explicitly, retains v1 reads, and binds review receipts to each version', async () => {
+    const app = fixture();
+    const v2Headers = { ...writeHeaders, 'x-alva-cart-contract': 'v2' };
+    const invalidVersion = await app.inject({ method: 'POST', url: cartPath, headers: { ...writeHeaders, 'x-alva-cart-contract': 'v3' }, payload: target() });
+    expect(invalidVersion.statusCode).toBe(400);
+    expect(invalidVersion.headers['set-cookie']).toBeUndefined();
+
+    const empty = await app.inject({ method: 'GET', url: cartPath, headers: { ...opsHeaders, 'x-alva-cart-contract': 'v2' } });
+    expect(CartViewV2Schema.parse(empty.json())).toMatchObject({ context: null, lines: [], cost: { checkoutChargeAmount: { minor: 0 }, subtotalAmount: { amount: { minor: 0 } }, totalAmount: { amount: { minor: 0 } } } });
+    const createdV2 = await app.inject({ method: 'POST', url: cartPath, headers: v2Headers, payload: target() });
+    expect(createdV2.statusCode).toBe(200);
+    const cookieHeader = createdV2.headers['set-cookie'] as string;
+    const cookie = cookieHeader.split(';')[0]!;
+    const viewV2 = CartViewV2Schema.parse(createdV2.json());
+    expect(viewV2.lines[0]).toMatchObject({ canUpdateQuantity: true, canRemove: true, cost: { amountPerQuantity: { minor: 21990 }, subtotalAmount: { minor: 21990 }, totalAmount: { minor: 21990 } } });
+
+    const oldTab = await read(app, cookie);
+    expect(CartViewSchema.parse(oldTab.json()).lines[0]).toHaveProperty('editable', true);
+    const wrongVersionReceipt = await app.inject({ method: 'POST', url: `${cartPath}/lines`, headers: { ...writeHeaders, cookie }, payload: {
+      context: viewV2.context, reviewToken: viewV2.reviewToken, quantity: 2, variantId: solarM, intentId: randomUUID(),
+    } });
+    expect(wrongVersionReceipt.statusCode).toBe(409);
+
+    const update = await app.inject({ method: 'POST', url: `${cartPath}/lines`, headers: { ...v2Headers, cookie }, payload: {
+      context: viewV2.context, reviewToken: viewV2.reviewToken, quantity: 2, expectedUnitPriceMinor: 21990, variantId: solarM, intentId: randomUUID(),
+    } });
+    expect(update.statusCode).toBe(200);
+    const updatedV2 = CartViewV2Schema.parse(update.json());
+    expect(updatedV2.cost.totalAmount.amount.minor).toBe(43980);
+    const remove = await app.inject({ method: 'PUT', url: `${cartPath}/lines/${updatedV2.lines[0]!.lineRef}`, headers: { ...v2Headers, cookie }, payload: {
+      context: updatedV2.context, reviewToken: updatedV2.reviewToken, quantity: 0, intentId: randomUUID(),
+    } });
+    expect(remove.statusCode).toBe(200);
+    expect(CartViewV2Schema.parse(remove.json())).toMatchObject({ lines: [], units: 0, cost: { totalAmount: { amount: { minor: 0 } } } });
+  });
+
   it('returns an empty cart without issuing a cookie and rejects unauthenticated or malformed writes', async () => {
     const app = fixture();
     const empty = await read(app);
