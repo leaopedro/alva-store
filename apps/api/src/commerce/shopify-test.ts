@@ -112,7 +112,7 @@ export function createShopifyTestCommerce(config: ApiConfig, send: ShopifyFetch 
       : operation === 'update'
         ? (await query(SHOPIFY_CART_OPERATIONS.update, { cartId: identity.id, lines: [{ id: line!.id, quantity }], linesFirst: CART_LINES_FIRST }, buyerIp)).cartLinesUpdate
         : (await query(SHOPIFY_CART_OPERATIONS.remove, {
-          cartId: identity.id, lineIds: line?.viewKey ? null : [line!.id], viewKeys: line?.viewKey ? [line.viewKey] : null, linesFirst: CART_LINES_FIRST,
+          cartId: identity.id, lineIds: [line!.id], linesFirst: CART_LINES_FIRST,
         }, buyerIp)).cartLinesRemove;
     if (!response?.cart || response.userErrors.length || response.warnings.length) throw new ShopifyCartOperationError(409, 'cart_conflict');
     return response.cart;

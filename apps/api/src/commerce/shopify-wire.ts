@@ -419,10 +419,10 @@ export const SHOPIFY_CART_OPERATIONS = {
     dataSchema: z.object({ cartLinesUpdate: CartMutationPayload }),
   },
   remove: {
-    // Shopify requires exactly one of lineIds or viewKeys. The caller resolves it from the current cart.
+    // ALVA removes ordinary lines by their IDs resolved from the current cart.
     document: `
-      mutation AlvaShopifyCartRemove($cartId: ID!, $lineIds: [ID!], $viewKeys: [String!], $linesFirst: Int!) {
-        cartLinesRemove(cartId: $cartId, lineIds: $lineIds, viewKeys: $viewKeys) { ${cartMutationFields} }
+      mutation AlvaShopifyCartRemove($cartId: ID!, $lineIds: [ID!]!, $linesFirst: Int!) {
+        cartLinesRemove(cartId: $cartId, lineIds: $lineIds) { ${cartMutationFields} }
       }
       ${cartFragments}
     `,
