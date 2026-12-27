@@ -4,7 +4,7 @@ Status: **blocked; not a deployable live-commerce configuration**. Public Vercel
 
 ## Current evidence
 
-Protected Preview/staging `shopify-test` runs source `42c7f3d`. Bikini 01 catalog/detail/create and quantity edits were observed. Last-line removal produced an ambiguous result; checkout was blocked by estimated costs. The bounded estimate fix is independently reviewed. Native Shopify card was test-marked but declined; Pix displayed an error. See [test evidence](appmax-test-attempt-2026-12-26.md).
+Protected Preview/staging runtime source is `7f367bf`. Actual Bikini01 catalog/detail/create, quantity edits, preserved-intent removal, same-cart re-add and exact-host handoff to the official hosted checkout form were observed after PR16/17 repairs. The existing visitor-password gate remains enabled. No headless payment was submitted. Earlier native Shopify card was test-marked but declined; Pix displayed an error. Independent documentary assessment supports only those bounded operator observations and leaves T31 partial/T32/T33 blocked. See [test evidence](appmax-test-attempt-2026-12-26.md).
 
 The independent read-only Production audit found that API configuration permits `live` in production but adapter selection rejects it; web configuration cannot select `live`. Routes, trusted buyer-IP forwarding, cookie handling, mode proof and checkout UI are test-specific. Therefore changing only hosting variables cannot produce a working Production store. Existing test-mode deployment restrictions must remain enforced.
 
@@ -26,7 +26,7 @@ Do not copy staging credentials or publish a test-only adapter by relaxing its e
 
 ## Ordered release gates
 
-1. Diagnose removal and qualify receipt reconciliation for lost create/update/remove responses, late writes and missing/converted carts. Existing cookie-only receipts cannot confirm a committed mutation when its updated cookie is lost. Preserve affected purchasing fail-closed; provider-backed reconciliation needs evidence before selecting a recovery implementation.
+1. Preserve the observed removal repair and qualify general receipt reconciliation for lost create/update/remove responses, late writes and missing/converted carts. Existing cookie-only receipts cannot confirm a committed mutation when its updated cookie is lost. Preserve affected purchasing fail-closed; provider-backed reconciliation needs evidence before selecting a recovery implementation.
 2. Qualify actual hosted handoff, guest continuation and confirmation, then Appmax test card/Pix and order/stock lifecycle under the approved Bikini 01 scope. Provider-only failure diagnostics/contact stay with Pedro unless delegated.
 3. Implement shared qualified Shopify mechanics plus explicit read-only Preview, isolated test and live policies across API/web boundaries. Preserve canonical estimates, exact review/checkout-host checks, private cookies and buyer-IP provenance. Implement mode-correct recovery/continuation UI; a demo-session discard action is not Shopify recovery.
 4. Provision the complete Production pair above, exact routing/authentication, ingress controls, compatible revisions and restoration mapping. Verify native blocking/recovery and rollback coverage under T51/T52. Do not use readiness/health alone as purchase evidence.
