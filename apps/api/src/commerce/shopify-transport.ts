@@ -15,6 +15,22 @@ const operationLabels = new Map<object, string>([
   ...Object.entries(SHOPIFY_CATALOG_OPERATIONS).map(([name, operation]) => [operation, `catalog_${name}`] as const),
   ...Object.entries(SHOPIFY_CART_OPERATIONS).map(([name, operation]) => [operation, `cart_${name}`] as const),
 ]);
+const diagnosticValidationCodes = [
+  'argumentNotAccepted', 'undefinedField', 'variableNotUsed', 'variableMismatch',
+  'variableRequiresValidType', 'missingRequiredArguments', 'argumentLiteralsIncompatible',
+  'badValue', 'GRAPHQL_VALIDATION_FAILED', 'BAD_USER_INPUT',
+] as const;
+
+function validationCodes(json: unknown): string[] {
+  if (json === null || typeof json !== 'object' || !('errors' in json) || !Array.isArray(json.errors)) return ['unknown'];
+  return [...new Set(json.errors.slice(0, 8).map((error: unknown) => {
+    if (error === null || typeof error !== 'object' || !('extensions' in error) ||
+        error.extensions === null || typeof error.extensions !== 'object' || !('code' in error.extensions)) return 'unknown';
+    const rawCode = error.extensions.code;
+    // Return a local literal after exact matching, never the provider's value.
+    return diagnosticValidationCodes.find(code => code === rawCode) ?? 'unknown';
+  }))];
+}
 // Only schema field names may reach diagnostics; never stringify an issue or its input.
 const diagnosticFields = new Set([
   'cart', 'cartCreate', 'cartLinesAdd', 'cartLinesUpdate', 'cartLinesRemove', 'checkoutUrl',
@@ -48,7 +64,10 @@ function diagnoseGraphqlFailure<Data>(
   const diagnostic = { event: 'shopify_response_failure', operation: operationLabels.get(operation), status };
   if (result.kind === 'graphql_error') {
     // The parser returns only its fixed allowlist or 'unknown', never provider codes verbatim.
-    console.warn({ ...diagnostic, category: 'graphql_error', codes: [...new Set(result.codes)].slice(0, 6) });
+    console.warn({
+      ...diagnostic, category: 'graphql_error', codes: [...new Set(result.codes)].slice(0, 6),
+      validationCodes: validationCodes(json),
+    });
     return;
   }
   if (json !== null && typeof json === 'object' && 'data' in json && !('errors' in json) &&

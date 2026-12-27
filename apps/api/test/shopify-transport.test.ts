@@ -210,12 +210,59 @@ describe('Shopify buyer transport contract (synthetic only)', () => {
     });
     expect(console.warn).toHaveBeenCalledExactlyOnceWith({
       event: 'shopify_response_failure', operation: 'cart_read', status: 200,
-      category: 'graphql_error', codes: ['unknown', 'ACCESS_DENIED'],
+      category: 'graphql_error', codes: ['unknown', 'ACCESS_DENIED'], validationCodes: ['unknown'],
     });
     const logged = JSON.stringify(vi.mocked(console.warn).mock.calls);
     for (const privateValue of [sensitive, cartId, config.privateToken, config.shopDomain, buyerIp]) {
       expect(logged).not.toContain(privateValue);
     }
+  });
+
+  it.each([
+    'argumentNotAccepted', 'undefinedField', 'variableNotUsed', 'variableMismatch',
+    'variableRequiresValidType', 'missingRequiredArguments', 'argumentLiteralsIncompatible',
+    'badValue', 'GRAPHQL_VALIDATION_FAILED', 'BAD_USER_INPUT',
+  ])('diagnoses the exact fixed GraphQL validation category %s without changing the parser result', async code => {
+    const sensitive = 'synthetic-cookie-person@example.invalid?key=private-cart';
+    const send = vi.fn().mockResolvedValue(Response.json({ errors: [{
+      message: sensitive, path: [sensitive], extensions: { code, field: sensitive, argument: sensitive },
+    }] }, { headers: responseHeaders }));
+    expect(await sendShopifyBuyerOperation(config, {
+      ...readCart, operation: SHOPIFY_CART_OPERATIONS.remove,
+    }, send)).toEqual({ kind: 'graphql_error', codes: ['unknown'], hasPartialData: false });
+    expect(console.warn).toHaveBeenCalledExactlyOnceWith({
+      event: 'shopify_response_failure', operation: 'cart_remove', status: 200,
+      category: 'graphql_error', codes: ['unknown'], validationCodes: [code],
+    });
+    expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain(sensitive);
+  });
+
+  it.each([
+    'argumentNotAccepted?key=synthetic-private-cart', 'undefinedField\nsynthetic-cookie',
+    'BAD_USER_INPUT synthetic-person@example.invalid', 'badvalue', null,
+    { code: 'undefinedField', credential: 'synthetic-private-token' }, ['undefinedField'],
+  ])('reduces hostile or non-exact validation codes to unknown (%j)', async code => {
+    const send = vi.fn().mockResolvedValue(Response.json({ errors: [{
+      message: 'synthetic-private-message', extensions: { code },
+    }] }, { headers: responseHeaders }));
+    expect(await sendShopifyBuyerOperation(config, readCart, send))
+      .toEqual({ kind: 'graphql_error', codes: ['unknown'], hasPartialData: false });
+    expect(console.warn).toHaveBeenCalledExactlyOnceWith({
+      event: 'shopify_response_failure', operation: 'cart_read', status: 200,
+      category: 'graphql_error', codes: ['unknown'], validationCodes: ['unknown'],
+    });
+  });
+
+  it('bounds and deduplicates diagnostic validation categories', async () => {
+    const send = vi.fn().mockResolvedValue(Response.json({ errors: [
+      ...Array.from({ length: 8 }, () => ({ message: 'private', extensions: { code: 'undefinedField' } })),
+      { message: 'private', extensions: { code: 'badValue' } },
+    ] }, { headers: responseHeaders }));
+    await sendShopifyBuyerOperation(config, readCart, send);
+    expect(console.warn).toHaveBeenCalledExactlyOnceWith({
+      event: 'shopify_response_failure', operation: 'cart_read', status: 200,
+      category: 'graphql_error', codes: ['unknown'], validationCodes: ['undefinedField'],
+    });
   });
 
   it('bounds schema diagnostics and replaces array indices with a fixed marker', async () => {

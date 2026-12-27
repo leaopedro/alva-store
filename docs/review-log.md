@@ -239,3 +239,9 @@ Fresh cold read-only reviewers independently inspected the uncommitted changes a
 - Independent Production readiness audit: current source has no runnable `live` adapter, no web live mode and incomplete provider-backed write receipts/recovery/continuation. [Concrete release package](production-commerce-release.md) records the qualified pair and remaining gates. This audit is not purchase acceptance.
 
 Root full local verification on Node24.23.0/pnpm11.28.7 passed lint, workspace types, **226 unit tests**, boundaries and production builds. `pnpm verify` stopped at sandbox loopback EPERM; only browser controls were rerun with managed socket permission. The managed browser rerun passed **42 tests with 2 conditional skips**; these remain fixture browser regressions. Hosted source42c tests verified create and quantity changes but revealed estimated-cost checkout blocking and ambiguous removal; [bounded evidence](appmax-test-attempt-2026-12-26.md). No T33/T43/T53 PASS is asserted.
+
+## Shopify removal argument review — 2026-12-27
+
+Fresh independent read-only review against main `d26bb21` found no supported defect in the bounded `shopify-wire.ts`/`shopify-test.ts` and associated tests diff. Removal now supplies only required `lineIds` from a fresh complete cart after opaque-reference/permission checks; receipt validation and advancement are unchanged. Tests assert exact variables and no viewKeys for both provider line shapes, plus successful/denied/malformed outcomes. Hosted cause/correction remain unverified.
+
+A separate fresh transport re-review found no supported defect in the diagnostics-only validation-code increment. Only ten local code literals or unknown reach the log, examining at most eight errors before deduplication. Tests cover all ten, hostile and non-string codes, exact matching, sensitive-field exclusion, unchanged parser output and the cutoff. These are code reviews only, not T33 acceptance.

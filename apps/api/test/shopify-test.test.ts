@@ -256,10 +256,12 @@ describe('Shopify CartViewV2 handoff for Bikini 01', () => {
       }
       if (query.includes('AlvaShopifyCartRemove')) {
         removeQuery();
-        expect(variables).toMatchObject({
+        expect(query).toContain('cartLinesRemove(cartId: $cartId, lineIds: $lineIds)');
+        expect(query).not.toContain('viewKeys');
+        expect(variables).toEqual({
           cartId: snapshot.id,
-          lineIds: viewKey ? null : [snapshot.lines.nodes[0]!.id],
-          viewKeys: viewKey ? [viewKey] : null,
+          lineIds: [snapshot.lines.nodes[0]!.id],
+          linesFirst: 100,
         });
         snapshot = cart(0);
         const returned = outcome === 'malformed'

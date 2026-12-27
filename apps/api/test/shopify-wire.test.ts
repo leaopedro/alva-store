@@ -356,13 +356,13 @@ describe('Shopify Storefront wire contract (synthetic only)', () => {
     expect(SHOPIFY_CART_OPERATIONS.create.document).toContain('mutation AlvaShopifyCartCreate');
     expect(SHOPIFY_CART_OPERATIONS.add.document).toContain('cartLinesAdd(cartId: $cartId, lines: $lines)');
     expect(SHOPIFY_CART_OPERATIONS.update.document).toContain('cartLinesUpdate(cartId: $cartId, lines: $lines)');
-    expect(SHOPIFY_CART_OPERATIONS.remove.document).toContain('lineIds: $lineIds, viewKeys: $viewKeys');
+    expect(SHOPIFY_CART_OPERATIONS.remove.document).toContain('cartLinesRemove(cartId: $cartId, lineIds: $lineIds)');
     expect(SHOPIFY_CART_OPERATIONS.checkout.document).toContain('query AlvaShopifyCartCheckout');
     expect(SHOPIFY_CART_OPERATIONS.checkout.document).toContain('cart(id: $cartId) { checkoutUrl }');
     expect(SHOPIFY_CART_OPERATIONS.checkout.dataSchema.safeParse({ cart: { checkoutUrl: 'http://shop.example.invalid/checkout' } }).success).toBe(false);
     expect(SHOPIFY_CART_OPERATIONS.checkout.dataSchema.safeParse({ cart: { checkoutUrl: 'https://shop.example.invalid/checkout' } }).success).toBe(true);
-    expect(SHOPIFY_CART_OPERATIONS.remove.document).toContain('$lineIds: [ID!]');
-    expect(SHOPIFY_CART_OPERATIONS.remove.document).toContain('$viewKeys: [String!]');
+    expect(SHOPIFY_CART_OPERATIONS.remove.document).toContain('$lineIds: [ID!]!');
+    expect(SHOPIFY_CART_OPERATIONS.remove.document).not.toContain('viewKeys');
   });
 
   it('parses representative synthetic catalog responses with the exported operation schemas', () => {
