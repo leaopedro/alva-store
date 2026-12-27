@@ -67,7 +67,8 @@ export function createShopifyTestCommerce(config: ApiConfig, send: ShopifyFetch 
       cart, lineReferenceKey, products: [mappedProduct],
       state: {
         context: identity.context, revision: identity.revision, lastIntentId: identity.lastIntentId,
-        requiresReview: cart.cost.subtotalAmountEstimated || cart.cost.totalAmountEstimated || cart.lines.nodes.some(line =>
+        // Cost estimates remain in the reviewed snapshot; hosted checkout determines the final total.
+        requiresReview: cart.lines.nodes.some(line =>
           !line.merchandise.availableForSale || line.merchandise.currentlyNotInStock,
         ),
         reviewToken: 'pending-review-token',

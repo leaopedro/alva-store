@@ -11,6 +11,56 @@ const STOREFRONT_RESPONSE_MAX_BYTES = 1024 * 1024;
 const storefrontOperations = new Set<object>([
   ...Object.values(SHOPIFY_CATALOG_OPERATIONS), ...Object.values(SHOPIFY_CART_OPERATIONS),
 ]);
+const operationLabels = new Map<object, string>([
+  ...Object.entries(SHOPIFY_CATALOG_OPERATIONS).map(([name, operation]) => [operation, `catalog_${name}`] as const),
+  ...Object.entries(SHOPIFY_CART_OPERATIONS).map(([name, operation]) => [operation, `cart_${name}`] as const),
+]);
+// Only schema field names may reach diagnostics; never stringify an issue or its input.
+const diagnosticFields = new Set([
+  'cart', 'cartCreate', 'cartLinesAdd', 'cartLinesUpdate', 'cartLinesRemove', 'checkoutUrl',
+  'id', 'totalQuantity', 'cost', 'checkoutChargeAmount', 'subtotalAmount', 'subtotalAmountEstimated',
+  'totalAmount', 'totalAmountEstimated', 'amount', 'currencyCode', 'discountApplications',
+  'discountCodes', 'code', 'applicable', 'appliedGiftCards', 'lastCharacters', 'amountUsed',
+  'balance', 'presentmentAmountUsed', 'lines', 'nodes', 'pageInfo', 'hasNextPage', 'endCursor',
+  '__typename', 'viewKey', 'quantity', 'attributes', 'key', 'merchandise', 'availableForSale',
+  'currentlyNotInStock', 'requiresComponents', 'selectedOptions', 'name', 'value', 'image',
+  'url', 'altText', 'width', 'height', 'product', 'title', 'requiresSellingPlan',
+  'amountPerQuantity', 'compareAtAmountPerQuantity', 'discountAllocations', 'discountedAmount',
+  'targetType', 'sourceDiscountApplication', 'allocationMethod', 'targetSelection',
+  'totalAllocatedAmount', 'percentage', 'instructions', 'canRemove', 'canUpdateQuantity',
+  'parentRelationship', 'parent', 'userErrors', 'field', 'message', 'warnings', 'target',
+]);
+
+function schemaIssuePaths(issues: readonly z.core.$ZodIssue[]): string[] {
+  return [...new Set(issues.slice(0, 8).map(issue => {
+    if (issue.path.length > 12) return 'unavailable';
+    const path = issue.path.map(segment => typeof segment === 'number' ? '*' :
+      typeof segment === 'string' && diagnosticFields.has(segment) ? segment : null);
+    return path.includes(null) ? 'unavailable' : path.join('.') || 'root';
+  }))];
+}
+
+function diagnoseGraphqlFailure<Data>(
+  operation: { dataSchema: z.ZodType<Data> }, status: number, json: unknown,
+  result: ReturnType<typeof parseShopifyGraphql<Data>>,
+): void {
+  if (result.kind === 'ready') return;
+  const diagnostic = { event: 'shopify_response_failure', operation: operationLabels.get(operation), status };
+  if (result.kind === 'graphql_error') {
+    // The parser returns only its fixed allowlist or 'unknown', never provider codes verbatim.
+    console.warn({ ...diagnostic, category: 'graphql_error', codes: [...new Set(result.codes)].slice(0, 6) });
+    return;
+  }
+  if (json !== null && typeof json === 'object' && 'data' in json && !('errors' in json) &&
+      json.data !== null && typeof json.data === 'object' && !Array.isArray(json.data)) {
+    const parsed = operation.dataSchema.safeParse(json.data);
+    if (!parsed.success) {
+      console.warn({ ...diagnostic, category: 'invalid_response', reason: 'data_schema', paths: schemaIssuePaths(parsed.error.issues) });
+      return;
+    }
+  }
+  console.warn({ ...diagnostic, category: 'invalid_response', reason: 'envelope' });
+}
 
 export type ShopifyFetch = (url: URL, init: RequestInit) => Promise<Response>;
 
@@ -102,8 +152,14 @@ export async function sendShopifyBuyerOperation<Data>(
   }
   try {
     const json = await readShopifyJson(response.body);
-    return parseShopifyGraphql(operation.dataSchema, json);
+    const result = parseShopifyGraphql(operation.dataSchema, json);
+    diagnoseGraphqlFailure(operation, response.status, json, result);
+    return result;
   } catch {
+    console.warn({
+      event: 'shopify_response_failure', operation: operationLabels.get(operation), status: response.status,
+      category: 'invalid_response', reason: 'body_or_json',
+    });
     return { kind: 'invalid_response' };
   }
 }
